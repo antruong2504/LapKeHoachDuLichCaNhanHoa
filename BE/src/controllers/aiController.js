@@ -667,12 +667,18 @@ export const regenerateDay = async (req, res) => {
         weatherForecasts,
       });
       if (regenAi?.cac_ngay?.[0]) {
+        const seenInDay = new Set();
         const filteredChangs = (regenAi.cac_ngay[0].cac_chang || []).filter((c) => {
           const cid = c.dia_diem_id?.toString();
           const cname = (c.ten_dia_diem || '').trim().toLowerCase();
           if (unusedDestinations.length > 0 && ((cid && usedIdsInOtherDays.has(cid)) || usedNamesInOtherDays.has(cname))) {
             return false;
           }
+          const dedupKey = cid || cname;
+          if (dedupKey && seenInDay.has(dedupKey)) {
+            return false;
+          }
+          if (dedupKey) seenInDay.add(dedupKey);
           return true;
         });
         newDayObj = {
