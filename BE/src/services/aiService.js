@@ -243,6 +243,9 @@ export const generateItineraryWithGemini = async ({
     preferences.toi_uu_ngan_sach
       ? `- YÊU CẦU TỐI ƯU NGÂN SÁCH NGHIÊM NGẶT: Tổng chi phí toàn bộ chuyến đi BẮT BUỘC <= ${Number(budget).toLocaleString('vi-VN')} VNĐ. Ưu tiên điểm tham quan miễn phí hoặc vé rẻ, quán ăn bình dân/streetfood, phương tiện tiết kiệm và lưu trú vừa túi tiền.`
       : '',
+    Array.isArray(preferences.exclude_places) && preferences.exclude_places.length > 0
+      ? `- ĐỊA ĐIỂM ĐÃ DÙNG Ở CÁC NGÀY KHÁC (TUYỆT ĐỐI KHÔNG CHỌN LẠI): ${preferences.exclude_places.join(', ')}`
+      : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -328,6 +331,7 @@ Yêu cầu: Tạo đủ ${totalDays} ngày trong mảng "cac_ngay", phân bổ �
             ten_dia_diem: safePlace ? safePlace.ten_dia_diem : chang.ten_dia_diem,
             dia_chi: safePlace?.dia_chi || chang.dia_chi || '',
             phuong_tien_di_chuyen: chang.phuong_tien_di_chuyen || '',
+            hoat_dong: String(chang.hoat_dong || '').replace(/\\n/g, '\n'),
             luu_y: chang.luu_y || '',
             chi_phi_uoc_tinh: Number(chang.chi_phi_uoc_tinh || 0),
           };

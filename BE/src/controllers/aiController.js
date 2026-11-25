@@ -623,6 +623,25 @@ export const regenerateDay = async (req, res) => {
 
     const existingDay = (currentResult.cac_ngay || []).find((d) => d.thu_tu_ngay === targetDayNum);
     const prevStopNames = (existingDay?.cac_chang || []).map((c) => c.ten_dia_diem).filter(Boolean);
+
+    // Thu thập toàn bộ địa điểm đã dùng ở các ngày khác để không bị trùng khi tạo lại ngày này
+    const otherDaysStops = (currentResult.cac_ngay || [])
+      .filter((d) => d.thu_tu_ngay !== targetDayNum)
+      .flatMap((d) => d.cac_chang || []);
+    const usedIdsInOtherDays = new Set(
+      otherDaysStops.map((c) => c.dia_diem_id?.toString()).filter(Boolean)
+    );
+    const usedNamesInOtherDays = new Set(
+      otherDaysStops.map((c) => (c.ten_dia_diem || '').trim().toLowerCase()).filter(Boolean)
+    );
+    const otherDayPlaceNames = [...new Set(otherDaysStops.map((c) => c.ten_dia_diem).filter(Boolean))];
+    const unusedDestinations = validDestinations.filter(
+      (d) =>
+        !usedIdsInOtherDays.has(d.id.toString()) &&
+        !usedNamesInOtherDays.has((d.ten_dia_diem || '').trim().toLowerCase())
+    );
+    const destinationsForRegen = unusedDestinations.length > 0 ? unusedDestinations : validDestinations;
+
     const targetDate = new Date(inputData.ngay_bat_dau || Date.now());
     targetDate.setDate(targetDate.getDate() + Math.max(0, targetDayNum - 1));
     const targetDateStr = targetDate.toISOString().split('T')[0];
@@ -642,14 +661,24 @@ export const regenerateDay = async (req, res) => {
           phuong_tien: inputData.phuong_tien,
           doi_tuong: inputData.doi_tuong,
           luu_tru: inputData.luu_tru,
+          exclude_places: otherDayPlaceNames,
         },
-        validDestinations,
+        validDestinations: destinationsForRegen,
         weatherForecasts,
       });
       if (regenAi?.cac_ngay?.[0]) {
+        const filteredChangs = (regenAi.cac_ngay[0].cac_chang || []).filter((c) => {
+          const cid = c.dia_diem_id?.toString();
+          const cname = (c.ten_dia_diem || '').trim().toLowerCase();
+          if (unusedDestinations.length > 0 && ((cid && usedIdsInOtherDays.has(cid)) || usedNamesInOtherDays.has(cname))) {
+            return false;
+          }
+          return true;
+        });
         newDayObj = {
           ...regenAi.cac_ngay[0],
           thu_tu_ngay: targetDayNum,
+          cac_chang: filteredChangs.length > 0 ? filteredChangs : regenAi.cac_ngay[0].cac_chang,
         };
       }
     } catch (regenErr) {
@@ -657,7 +686,7 @@ export const regenerateDay = async (req, res) => {
     }
 
     if (!newDayObj) {
-      const shuffled = [...validDestinations].sort(() => 0.5 - Math.random());
+      const shuffled = [...destinationsForRegen].sort(() => 0.5 - Math.random());
       newDayObj = {
         thu_tu_ngay: targetDayNum,
         tieu_de_ngay: `Ngày ${targetDayNum}: Khám phá điểm đến mới tại ${inputData.ten_tinh_thanh}`,
