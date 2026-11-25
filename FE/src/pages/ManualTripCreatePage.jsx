@@ -266,13 +266,13 @@ function SortableStopCard({
 
           <div>
             <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-              Các hoạt động tại điểm này (nhấn Enter để xuống dòng)
+              Các hoạt động tại điểm này
             </label>
             <textarea
               rows="3"
               value={stop.ghi_chu || ''}
               onChange={(e) => onUpdateStop(index, { ghi_chu: e.target.value })}
-              placeholder="Nhập các hoạt động tại điểm này (nhấn Enter để xuống dòng)..."
+              placeholder="Nhập các hoạt động tại điểm này"
               className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-teal-500 resize-y"
             />
           </div>
@@ -653,6 +653,7 @@ export default function ManualTripCreatePage() {
       return;
     }
 
+    if (isSubmitting || successTripId !== null) return;
     setIsSubmitting(true);
     try {
       const payload = {
@@ -669,6 +670,7 @@ export default function ManualTripCreatePage() {
       const res = await tripService.createManualTrip(payload);
       if (res.success && res.data?.trip_id) {
         setSuccessTripId(res.data.trip_id);
+        navigate(`/trips/${res.data.trip_id}`);
       } else {
         throw new Error(res.message || 'Lưu lịch trình thất bại');
       }
@@ -1030,11 +1032,11 @@ export default function ManualTripCreatePage() {
               <div className="flex items-center gap-3">
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || successTripId !== null}
                   className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-lg shadow-teal-600/30 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 transition flex items-center justify-center gap-2"
                 >
                   <BookmarkCheck className="w-5 h-5" />
-                  <span>{isSubmitting ? 'Đang lưu lịch trình...' : 'Lưu lịch trình thủ công'}</span>
+                  <span>{isSubmitting ? 'Đang lưu lịch trình...' : successTripId ? 'Đã lưu' : 'Lưu lịch trình thủ công'}</span>
                 </button>
               </div>
             </div>
