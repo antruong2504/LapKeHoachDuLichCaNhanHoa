@@ -40,8 +40,25 @@ import {
   ArrowRight,
   Layers,
   X,
-  Info
+  Info,
+  Car,
+  Lightbulb,
+  ExternalLink
 } from 'lucide-react';
+
+const calcRoadKm = (lat1, lon1, lat2, lon2) => {
+  if (!lat1 || !lon1 || !lat2 || !lon2) return 0;
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) ** 2;
+  const straightKm = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return Math.round(straightKm * 1.25 * 10) / 10;
+};
 
 // Sortable Stop Component cho từng chặng tham quan
 function SortableStopCard({
@@ -113,8 +130,19 @@ function SortableStopCard({
         <div className="flex-1 min-w-0 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h4 className="text-base font-bold text-slate-900 group-hover:text-teal-700 transition">
-                {stop.ten_dia_diem_luu}
+              <h4 className="text-base font-bold text-slate-900 group-hover:text-teal-700 transition flex items-center gap-2">
+                <span>{stop.ten_dia_diem_luu}</span>
+                {stop.vi_do_luu && stop.kinh_do_luu && (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${stop.vi_do_luu},${stop.kinh_do_luu}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[11px] font-semibold text-teal-700 hover:underline inline-flex items-center gap-0.5"
+                  >
+                    <span>Bản đồ</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
               </h4>
               {stop.dia_chi_luu && (
                 <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5 truncate">
@@ -147,8 +175,8 @@ function SortableStopCard({
             </div>
           </div>
 
-          {/* Thời gian, Chi phí & Hoạt động */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+          {/* Thời gian, Chi phí, Phương tiện, Di chuyển & Hoạt động */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
             <div>
               <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1 flex items-center gap-1">
                 <Clock className="w-3 h-3 text-slate-400" />
@@ -177,6 +205,63 @@ function SortableStopCard({
                 className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-semibold focus:bg-white focus:outline-none focus:border-teal-500"
               />
             </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1 flex items-center gap-1">
+                <Car className="w-3 h-3 text-slate-400" />
+                Phương tiện
+              </label>
+              <input
+                type="text"
+                value={stop.phuong_tien_di_chuyen || ''}
+                onChange={(e) => onUpdateStop(index, { phuong_tien_di_chuyen: e.target.value })}
+                placeholder="Taxi, Xe máy, Đi bộ..."
+                className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium focus:bg-white focus:outline-none focus:border-teal-500"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                Di chuyển (phút)
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={stop.thoi_gian_di_chuyen_phut || 0}
+                onChange={(e) =>
+                  onUpdateStop(index, { thoi_gian_di_chuyen_phut: Number(e.target.value) || 0 })
+                }
+                className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:border-teal-500"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+                Quãng đường (km)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.1"
+                value={stop.khoang_cach_km || 0}
+                onChange={(e) => onUpdateStop(index, { khoang_cach_km: Number(e.target.value) || 0 })}
+                className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 focus:bg-white focus:outline-none focus:border-teal-500"
+              />
+            </div>
+            <div className="col-span-2">
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1 flex items-center gap-1">
+                <Lightbulb className="w-3 h-3 text-amber-500" />
+                Lưu ý / Mẹo tham quan
+              </label>
+              <input
+                type="text"
+                value={stop.luu_y || ''}
+                onChange={(e) => onUpdateStop(index, { luu_y: e.target.value })}
+                placeholder="Nhập lưu ý giờ mở cửa, trang phục..."
+                className="w-full px-3 py-1.5 text-xs bg-amber-50/50 border border-amber-200/70 rounded-lg text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-amber-400"
+              />
+            </div>
           </div>
 
           <div>
@@ -184,7 +269,7 @@ function SortableStopCard({
               type="text"
               value={stop.ghi_chu || ''}
               onChange={(e) => onUpdateStop(index, { ghi_chu: e.target.value })}
-              placeholder="Nhập ghi chú hoạt động..."
+              placeholder="Nhập mô tả hoạt động..."
               className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-teal-500"
             />
           </div>
@@ -453,20 +538,31 @@ export default function ManualTripCreatePage() {
     });
   };
 
-  // Thêm địa điểm từ modal vào ngày hiện tại
+  // Thêm địa điểm từ modal vào ngày hiện tại (tự tính khoảng cách & thời gian di chuyển từ điểm trước)
   const handleAddDestinationFromModal = (place) => {
     const currentDay = days[activeDayIndex];
+    const idx = currentDay.cac_chang.length;
+    const prevStop = idx > 0 ? currentDay.cac_chang[idx - 1] : null;
+    const roadKm = prevStop
+      ? calcRoadKm(prevStop.vi_do_luu, prevStop.kinh_do_luu, Number(place.vi_do), Number(place.kinh_do))
+      : 0;
+    const moveMin = roadKm > 0 ? Math.max(5, Math.round((roadKm / (roadKm > 35 ? 50 : 30)) * 60)) : 0;
+    const defaultTime = idx === 0 ? '08:30 - 11:30' : idx === 1 ? '14:00 - 16:30' : '18:30 - 21:00';
     const newStop = {
       dia_diem_id: place.id.toString(),
-      thu_tu: currentDay.cac_chang.length + 1,
-      buoi: currentDay.cac_chang.length === 0 ? 'sang' : currentDay.cac_chang.length === 1 ? 'chieu' : 'toi',
-      thoi_gian_du_kien: '08:30 - 11:30',
+      thu_tu: idx + 1,
+      buoi: idx === 0 ? 'sang' : idx === 1 ? 'chieu' : 'toi',
+      thoi_gian_du_kien: defaultTime,
       ten_dia_diem_luu: place.ten_dia_diem,
       dia_chi_luu: place.dia_chi,
       vi_do_luu: Number(place.vi_do),
       kinh_do_luu: Number(place.kinh_do),
       anh_dai_dien: place.anh_dai_dien,
-      chi_phi_uoc_tinh: place.gia_ve_trung_binh ? Number(place.gia_ve_trung_binh) : 100000,
+      chi_phi_uoc_tinh: place.gia_tham_quan ? Number(place.gia_tham_quan) : 100000,
+      phuong_tien_di_chuyen: roadKm > 35 ? 'Ô tô / Xe khách' : roadKm > 1.5 ? 'Taxi / Xe máy' : 'Đi bộ / Taxi',
+      thoi_gian_di_chuyen_phut: moveMin,
+      khoang_cach_km: roadKm,
+      luu_y: '',
       ghi_chu: `Tham quan ${place.ten_dia_diem}`,
     };
 
@@ -498,6 +594,10 @@ export default function ManualTripCreatePage() {
       kinh_do_luu: null,
       anh_dai_dien: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=500',
       chi_phi_uoc_tinh: 150000,
+      phuong_tien_di_chuyen: 'Taxi / Xe máy',
+      thoi_gian_di_chuyen_phut: 0,
+      khoang_cach_km: 0,
+      luu_y: '',
       ghi_chu: 'Tham quan và trải nghiệm tự do',
     };
 

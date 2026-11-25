@@ -303,6 +303,70 @@ export const createManualTrip = async (req, res) => {
           }
         }
 
+        // Tạo bản ghi liên kết ban_nhap_ais để đồng nhất hiển thị & chỉnh sửa chi tiết giữa lịch trình Tự xếp và AI
+        const aiCompatibleDays = danh_sach_ngay.map((day, dIdx) => {
+          const changs = (day.cac_chang || []).map((chang, j) => {
+            const refPlace = chang.dia_diem_id ? placeMap.get(chang.dia_diem_id.toString()) : null;
+            return {
+              thu_tu: Number(chang.thu_tu) || j + 1,
+              buoi: chang.buoi || 'sang',
+              thoi_gian: chang.thoi_gian_du_kien || '08:30 - 11:30',
+              dia_diem_id: chang.dia_diem_id ? chang.dia_diem_id.toString() : null,
+              ten_dia_diem: chang.ten_dia_diem_luu || refPlace?.ten_dia_diem || chang.ten_dia_diem || 'Điểm tham quan',
+              dia_chi: chang.dia_chi_luu || refPlace?.dia_chi || province.ten_tinh_thanh,
+              anh_dai_dien: chang.anh_dai_dien || refPlace?.anh_dai_dien || null,
+              phuong_tien_di_chuyen: chang.phuong_tien_di_chuyen || '',
+              thoi_gian_di_chuyen_phut: Number(chang.thoi_gian_di_chuyen_phut || 0),
+              khoang_cach_km: Number(chang.khoang_cach_km || 0),
+              hoat_dong: chang.ghi_chu || '',
+              luu_y: chang.luu_y || '',
+              chi_phi_uoc_tinh: Number(chang.chi_phi_uoc_tinh) || 0,
+            };
+          });
+          return {
+            thu_tu_ngay: Number(day.thu_tu_ngay) || dIdx + 1,
+            tieu_de_ngay: day.ghi_chu || `Ngày ${dIdx + 1}: Khám phá ${province.ten_tinh_thanh}`,
+            tong_chi_phi_ngay: changs.reduce((s, c) => s + Number(c.chi_phi_uoc_tinh || 0), 0),
+            tong_quang_duong_km: Math.round(changs.reduce((s, c) => s + Number(c.khoang_cach_km || 0), 0) * 10) / 10,
+            cac_chang: changs,
+          };
+        });
+
+        const totalKm = Math.round(
+          aiCompatibleDays.reduce((s, d) => s + Number(d.tong_quang_duong_km || 0), 0) * 10
+        ) / 10;
+
+        await tx.ban_nhap_ais.create({
+          data: {
+            tai_khoan_id: BigInt(userId),
+            lich_trinh_goc_id: trip.id,
+            trang_thai: 'da_luu',
+            vuot_ngan_sach: isOverBudget,
+            du_lieu_dau_vao: {
+              tinh_thanh_id: Number(province.id),
+              ten_tinh_thanh: province.ten_tinh_thanh,
+              ngay_bat_dau,
+              ngay_ket_thuc,
+              ngan_sach_du_kien: budget,
+              so_luong_nguoi: Number(so_nguoi) || 1,
+              so_thich: so_thich || '',
+            },
+            noi_dung_ket_qua: {
+              ten_lich_trinh: trip.ten_lich_trinh,
+              tong_so_ngay: aiCompatibleDays.length,
+              tong_chi_phi_uoc_tinh: totalEstimatedCost,
+              tong_quang_duong_km: totalKm,
+              phan_bo_chi_phi: {
+                tham_quan: Math.round(totalEstimatedCost * 0.25),
+                an_uong: Math.round(totalEstimatedCost * 0.3),
+                di_chuyen: Math.round(totalEstimatedCost * 0.2),
+                luu_tru: Math.round(totalEstimatedCost * 0.25),
+              },
+              cac_ngay: aiCompatibleDays,
+            },
+          },
+        });
+
         return trip;
       },
       {
