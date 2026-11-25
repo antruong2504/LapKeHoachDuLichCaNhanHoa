@@ -1312,7 +1312,7 @@ export default function TripPlannerPage() {
                                   rows="3"
                                   value={editingAiActivity}
                                   onChange={(e) => setEditingAiActivity(e.target.value)}
-                                  placeholder="Nhập các hoạt động tại điểm này (nhấn Enter để xuống dòng)..."
+                                  placeholder="Nhập các hoạt động tại điểm này"
                                   className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:bg-white focus:outline-none focus:border-teal-500 resize-y"
                                 />
                                 <div className="flex justify-end gap-2">
@@ -1342,14 +1342,14 @@ export default function TripPlannerPage() {
                             ) : (
                               <div className="bg-white p-3 rounded-xl border border-slate-100 flex items-start justify-between gap-2">
                                 <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line flex-1">
-                                  {chang.hoat_dong || 'Tham quan, chụp ảnh và tận hưởng trải nghiệm địa phương.'}
+                                  {(chang.hoat_dong || 'Tham quan, chụp ảnh và tận hưởng trải nghiệm địa phương.').replace(/\\n/g, '\n')}
                                 </p>
                                 {saveSuccessTripId === null && (
                                   <button
                                     type="button"
                                     onClick={() => {
                                       setEditingAiStopKey(`${itineraryResult.cac_ngay[activeDayIndex].thu_tu_ngay}-${cIdx}`);
-                                      setEditingAiActivity(chang.hoat_dong || '');
+                                      setEditingAiActivity((chang.hoat_dong || '').replace(/\\n/g, '\n'));
                                     }}
                                     className="text-[11px] font-semibold text-teal-700 hover:text-teal-800 shrink-0 px-2 py-0.5 rounded-md hover:bg-teal-50 cursor-pointer"
                                   >

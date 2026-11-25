@@ -867,7 +867,7 @@ export default function TripDetailPage() {
 
                                 <div>
                                   <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                                    Các hoạt động chi tiết (nhấn Enter để xuống dòng)
+                                    Các hoạt động chi tiết
                                   </label>
                                   <textarea
                                     rows="3"
@@ -909,7 +909,7 @@ export default function TripDetailPage() {
                               <>
                                 {stop.ghi_chu && (
                                   <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line bg-white p-3 rounded-xl border border-slate-100 mt-2">
-                                    {stop.ghi_chu}
+                                    {stop.ghi_chu.replace(/\\n/g, '\n')}
                                   </p>
                                 )}
                                 {stop.luu_y && (
