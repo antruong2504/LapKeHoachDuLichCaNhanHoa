@@ -4,6 +4,9 @@ import {
   getTripById,
   createManualTrip,
   updateTrip,
+  updateTripDay,
+  updateTripStop,
+  deleteTripStop,
   deleteTrip,
 } from '../controllers/tripController.js';
 import { authenticate } from '../middleware/authMiddleware.js';
@@ -26,5 +29,10 @@ router.route('/:id')
   .get(getTripById)
   .put(updateTrip)
   .delete(deleteTrip);
+
+// Cập nhật ngày & chặng chi tiết trong lịch trình đã lưu
+router.put('/:id/days/:dayId', updateTripDay);
+router.put('/:id/stops/:stopId', updateTripStop);
+router.delete('/:id/stops/:stopId', deleteTripStop);
 
 export default router;

@@ -1,10 +1,64 @@
 import prisma from '../config/db.js';
 
-// Helper serialize BigInt & Decimal cho JSON response
+// Helper serialize BigInt & Decimal cho JSON response (kèm dữ liệu AI phong phú từ bản nháp gốc nếu có)
 const serializeTrip = (trip) => {
   if (!trip) return null;
+  const linkedDraft = Array.isArray(trip.ban_nhap_ais) ? trip.ban_nhap_ais[0] : null;
+  const aiInput = linkedDraft?.du_lieu_dau_vao || null;
+  const aiResult = linkedDraft?.noi_dung_ket_qua || null;
+  const aiDays = Array.isArray(aiResult?.cac_ngay) ? aiResult.cac_ngay : [];
+
+  const { ban_nhap_ais, ...tripBase } = trip;
+
+  const ngays = (trip.ngays || []).map((day) => {
+    const aiDay = aiDays.find((d) => Number(d.thu_tu_ngay) === Number(day.thu_tu_ngay));
+    const aiChangs = Array.isArray(aiDay?.cac_chang) ? aiDay.cac_chang : [];
+
+    const chi_tiets = (day.chi_tiets || []).map((stop, sIdx) => {
+      const aiStop =
+        aiChangs.find((c) => Number(c.thu_tu) === Number(stop.thu_tu)) ||
+        aiChangs.find((c) => c.ten_dia_diem === stop.ten_dia_diem_luu) ||
+        aiChangs[sIdx] ||
+        null;
+
+      return {
+        ...stop,
+        id: stop.id.toString(),
+        lich_trinh_ngay_id: stop.lich_trinh_ngay_id.toString(),
+        dia_diem_id: stop.dia_diem_id ? stop.dia_diem_id.toString() : null,
+        vi_do_luu: stop.vi_do_luu ? Number(stop.vi_do_luu) : null,
+        kinh_do_luu: stop.kinh_do_luu ? Number(stop.kinh_do_luu) : null,
+        chi_phi_uoc_tinh: stop.chi_phi_uoc_tinh ? Number(stop.chi_phi_uoc_tinh) : 0,
+        dia_diem_da_xoa: stop.dia_diem?.trang_thai === 'da_xoa',
+        phuong_tien_di_chuyen: aiStop?.phuong_tien_di_chuyen || '',
+        thoi_gian_di_chuyen_phut: aiStop?.thoi_gian_di_chuyen_phut ? Number(aiStop.thoi_gian_di_chuyen_phut) : 0,
+        khoang_cach_km: aiStop?.khoang_cach_km ? Number(aiStop.khoang_cach_km) : 0,
+        luu_y: aiStop?.luu_y || '',
+      };
+    });
+
+    const tongChiPhiNgay = chi_tiets.reduce((sum, s) => sum + Number(s.chi_phi_uoc_tinh || 0), 0);
+    const tongKmNgay = Math.round(
+      chi_tiets.reduce((sum, s) => sum + Number(s.khoang_cach_km || 0), 0) * 10
+    ) / 10;
+
+    return {
+      ...day,
+      id: day.id.toString(),
+      lich_trinh_id: day.lich_trinh_id.toString(),
+      thoi_tiet: aiDay?.thoi_tiet || null,
+      tong_chi_phi_ngay: tongChiPhiNgay,
+      tong_quang_duong_km: tongKmNgay || (aiDay?.tong_quang_duong_km ? Number(aiDay.tong_quang_duong_km) : 0),
+      chi_tiets,
+    };
+  });
+
+  const computedTotalKm = Math.round(
+    ngays.reduce((sum, d) => sum + Number(d.tong_quang_duong_km || 0), 0) * 10
+  ) / 10;
+
   return {
-    ...trip,
+    ...tripBase,
     id: trip.id.toString(),
     tai_khoan_id: trip.tai_khoan_id?.toString(),
     tinh_thanh_id: trip.tinh_thanh_id?.toString(),
@@ -14,22 +68,43 @@ const serializeTrip = (trip) => {
       ...trip.tinh_thanh,
       id: trip.tinh_thanh.id.toString(),
     } : null,
-    ngays: (trip.ngays || []).map((day) => ({
-      ...day,
-      id: day.id.toString(),
-      lich_trinh_id: day.lich_trinh_id.toString(),
-      chi_tiets: (day.chi_tiets || []).map((stop) => ({
-        ...stop,
-        id: stop.id.toString(),
-        lich_trinh_ngay_id: stop.lich_trinh_ngay_id.toString(),
-        dia_diem_id: stop.dia_diem_id ? stop.dia_diem_id.toString() : null,
-        vi_do_luu: stop.vi_do_luu ? Number(stop.vi_do_luu) : null,
-        kinh_do_luu: stop.kinh_do_luu ? Number(stop.kinh_do_luu) : null,
-        chi_phi_uoc_tinh: stop.chi_phi_uoc_tinh ? Number(stop.chi_phi_uoc_tinh) : 0,
-        dia_diem_da_xoa: stop.dia_diem?.trang_thai === 'da_xoa',
-      })),
-    })),
+    ai_metadata: linkedDraft
+      ? {
+          ban_nhap_id: linkedDraft.id.toString(),
+          ten_tinh_thanh: aiInput?.ten_tinh_thanh || trip.tinh_thanh?.ten_tinh_thanh || '',
+          tom_tat_chuyen_di: aiResult?.tom_tat_chuyen_di || '',
+          phan_bo_chi_phi: aiResult?.phan_bo_chi_phi || null,
+          goi_y_chuan_bi: Array.isArray(aiResult?.goi_y_chuan_bi) ? aiResult.goi_y_chuan_bi : [],
+          tong_quang_duong_km: computedTotalKm || Number(aiResult?.tong_quang_duong_km || 0),
+        }
+      : null,
+    ngays,
   };
+};
+
+const loadFullTrip = async (tripId, userId) => {
+  return await prisma.lich_trinhs.findFirst({
+    where: {
+      id: tripId,
+      tai_khoan_id: BigInt(userId),
+    },
+    include: {
+      tinh_thanh: true,
+      ban_nhap_ais: {
+        orderBy: { id: 'desc' },
+        take: 1,
+      },
+      ngays: {
+        orderBy: { thu_tu_ngay: 'asc' },
+        include: {
+          chi_tiets: {
+            orderBy: { thu_tu: 'asc' },
+            include: { dia_diem: true },
+          },
+        },
+      },
+    },
+  });
 };
 
 // @desc  Tạo lịch trình thủ công (PB20 - UI_19)
@@ -293,24 +368,7 @@ export const getTripById = async (req, res) => {
     const userId = req.user.id;
     const tripId = BigInt(req.params.id);
 
-    const trip = await prisma.lich_trinhs.findFirst({
-      where: {
-        id: tripId,
-        tai_khoan_id: BigInt(userId),
-      },
-      include: {
-        tinh_thanh: true,
-        ngays: {
-          orderBy: { thu_tu_ngay: 'asc' },
-          include: {
-            chi_tiets: {
-              orderBy: { thu_tu: 'asc' },
-              include: { dia_diem: true },
-            },
-          },
-        },
-      },
-    });
+    const trip = await loadFullTrip(tripId, userId);
 
     if (!trip) {
       return res.status(404).json({
@@ -353,7 +411,7 @@ export const updateTrip = async (req, res) => {
       });
     }
 
-    const updated = await prisma.lich_trinhs.update({
+    await prisma.lich_trinhs.update({
       where: { id: tripId },
       data: {
         ...(ten_lich_trinh && { ten_lich_trinh: ten_lich_trinh.trim() }),
@@ -364,10 +422,230 @@ export const updateTrip = async (req, res) => {
       },
     });
 
+    const fullUpdated = await loadFullTrip(tripId, userId);
+
     res.json({
       success: true,
       message: 'Cập nhật lịch trình thành công',
-      data: serializeTrip(updated),
+      data: serializeTrip(fullUpdated),
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc  Cập nhật tiêu đề/ghi chú ngày trong lịch trình đã lưu
+// @route PUT /api/trips/:id/days/:dayId
+export const updateTripDay = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const tripId = BigInt(req.params.id);
+    const dayId = BigInt(req.params.dayId);
+    const { ghi_chu } = req.body;
+
+    const trip = await prisma.lich_trinhs.findFirst({
+      where: { id: tripId, tai_khoan_id: BigInt(userId) },
+    });
+    if (!trip) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy lịch trình' });
+    }
+
+    const day = await prisma.lich_trinh_ngays.findFirst({
+      where: { id: dayId, lich_trinh_id: tripId },
+    });
+    if (!day) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy ngày tham quan' });
+    }
+
+    await prisma.lich_trinh_ngays.update({
+      where: { id: dayId },
+      data: { ghi_chu: ghi_chu !== undefined ? String(ghi_chu).trim() : day.ghi_chu },
+    });
+
+    const fullUpdated = await loadFullTrip(tripId, userId);
+    res.json({
+      success: true,
+      message: 'Cập nhật thông tin ngày thành công',
+      data: serializeTrip(fullUpdated),
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc  Cập nhật chi tiết 1 chặng trong lịch trình đã lưu (thời gian, buổi, phương tiện, quãng đường, chi phí, hoạt động, lưu ý)
+// @route PUT /api/trips/:id/stops/:stopId
+export const updateTripStop = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const tripId = BigInt(req.params.id);
+    const stopId = BigInt(req.params.stopId);
+    const {
+      buoi,
+      thoi_gian_du_kien,
+      chi_phi_uoc_tinh,
+      ghi_chu,
+      dia_chi_luu,
+      phuong_tien_di_chuyen,
+      thoi_gian_di_chuyen_phut,
+      khoang_cach_km,
+      luu_y,
+    } = req.body;
+
+    const trip = await prisma.lich_trinhs.findFirst({
+      where: { id: tripId, tai_khoan_id: BigInt(userId) },
+      include: { ban_nhap_ais: { orderBy: { id: 'desc' }, take: 1 } },
+    });
+    if (!trip) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy lịch trình' });
+    }
+
+    const stop = await prisma.lich_trinh_chi_tiets.findFirst({
+      where: { id: stopId, lich_trinh_ngay: { lich_trinh_id: tripId } },
+      include: { lich_trinh_ngay: true },
+    });
+    if (!stop) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy chặng tham quan' });
+    }
+
+    // Khóa tên địa điểm & địa chỉ chuẩn với các điểm liên kết từ CSDL địa điểm
+    const canEditAddress = !stop.dia_diem_id;
+
+    await prisma.lich_trinh_chi_tiets.update({
+      where: { id: stopId },
+      data: {
+        ...(buoi && ['sang', 'chieu', 'toi'].includes(buoi) ? { buoi } : {}),
+        ...(thoi_gian_du_kien !== undefined ? { thoi_gian_du_kien: String(thoi_gian_du_kien).trim() } : {}),
+        ...(chi_phi_uoc_tinh !== undefined ? { chi_phi_uoc_tinh: Math.max(0, Number(chi_phi_uoc_tinh) || 0) } : {}),
+        ...(ghi_chu !== undefined ? { ghi_chu: String(ghi_chu).trim() } : {}),
+        ...(canEditAddress && dia_chi_luu !== undefined ? { dia_chi_luu: String(dia_chi_luu).trim() } : {}),
+      },
+    });
+
+    // Cập nhật lại tổng chi phí ước tính của lịch trình
+    const allStops = await prisma.lich_trinh_chi_tiets.findMany({
+      where: { lich_trinh_ngay: { lich_trinh_id: tripId } },
+      select: { chi_phi_uoc_tinh: true },
+    });
+    const newTotalCost = allStops.reduce((sum, s) => sum + Number(s.chi_phi_uoc_tinh || 0), 0);
+
+    await prisma.lich_trinhs.update({
+      where: { id: tripId },
+      data: {
+        tong_chi_phi_uoc_tinh: newTotalCost,
+        da_xac_nhan_vuot_ngan_sach: trip.ngan_sach_du_kien
+          ? newTotalCost > Number(trip.ngan_sach_du_kien)
+          : false,
+        phien_ban: { increment: 1 },
+      },
+    });
+
+    // Đồng bộ các trường AI mở rộng (phương tiện, thời gian di chuyển, km, lưu ý) vào bản nháp liên kết
+    const linkedDraft = trip.ban_nhap_ais?.[0];
+    if (linkedDraft?.noi_dung_ket_qua?.cac_ngay) {
+      const nextAiResult = structuredClone(linkedDraft.noi_dung_ket_qua);
+      const targetDay = nextAiResult.cac_ngay.find(
+        (d) => Number(d.thu_tu_ngay) === Number(stop.lich_trinh_ngay.thu_tu_ngay)
+      );
+      if (targetDay?.cac_chang) {
+        const targetStop =
+          targetDay.cac_chang.find((c) => Number(c.thu_tu) === Number(stop.thu_tu)) ||
+          targetDay.cac_chang.find((c) => c.ten_dia_diem === stop.ten_dia_diem_luu);
+        if (targetStop) {
+          if (buoi) targetStop.buoi = buoi;
+          if (thoi_gian_du_kien !== undefined) targetStop.thoi_gian = String(thoi_gian_du_kien).trim();
+          if (chi_phi_uoc_tinh !== undefined) targetStop.chi_phi_uoc_tinh = Math.max(0, Number(chi_phi_uoc_tinh) || 0);
+          if (ghi_chu !== undefined) targetStop.hoat_dong = String(ghi_chu).trim();
+          if (phuong_tien_di_chuyen !== undefined) targetStop.phuong_tien_di_chuyen = String(phuong_tien_di_chuyen).trim();
+          if (thoi_gian_di_chuyen_phut !== undefined) {
+            targetStop.thoi_gian_di_chuyen_phut = Math.max(0, Number(thoi_gian_di_chuyen_phut) || 0);
+          }
+          if (khoang_cach_km !== undefined) {
+            targetStop.khoang_cach_km = Math.max(0, Number(khoang_cach_km) || 0);
+          }
+          if (luu_y !== undefined) targetStop.luu_y = String(luu_y).trim();
+        }
+      }
+      nextAiResult.tong_chi_phi_uoc_tinh = newTotalCost;
+      await prisma.ban_nhap_ais.update({
+        where: { id: linkedDraft.id },
+        data: { noi_dung_ket_qua: nextAiResult },
+      });
+    }
+
+    const fullUpdated = await loadFullTrip(tripId, userId);
+    res.json({
+      success: true,
+      message: 'Cập nhật chặng tham quan thành công',
+      data: serializeTrip(fullUpdated),
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc  Xóa 1 chặng khỏi ngày trong lịch trình đã lưu (giữ tối thiểu 1 chặng/ngày)
+// @route DELETE /api/trips/:id/stops/:stopId
+export const deleteTripStop = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const tripId = BigInt(req.params.id);
+    const stopId = BigInt(req.params.stopId);
+
+    const stop = await prisma.lich_trinh_chi_tiets.findFirst({
+      where: {
+        id: stopId,
+        lich_trinh_ngay: { lich_trinh_id: tripId, lich_trinh: { tai_khoan_id: BigInt(userId) } },
+      },
+      include: { lich_trinh_ngay: true },
+    });
+
+    if (!stop) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy chặng tham quan' });
+    }
+
+    const siblingCount = await prisma.lich_trinh_chi_tiets.count({
+      where: { lich_trinh_ngay_id: stop.lich_trinh_ngay_id },
+    });
+    if (siblingCount <= 1) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mỗi ngày phải có ít nhất 1 chặng tham quan',
+      });
+    }
+
+    await prisma.lich_trinh_chi_tiets.delete({ where: { id: stopId } });
+
+    const remaining = await prisma.lich_trinh_chi_tiets.findMany({
+      where: { lich_trinh_ngay_id: stop.lich_trinh_ngay_id },
+      orderBy: { thu_tu: 'asc' },
+    });
+    for (let i = 0; i < remaining.length; i++) {
+      await prisma.lich_trinh_chi_tiets.update({
+        where: { id: remaining[i].id },
+        data: { thu_tu: i + 1 },
+      });
+    }
+
+    const allStops = await prisma.lich_trinh_chi_tiets.findMany({
+      where: { lich_trinh_ngay: { lich_trinh_id: tripId } },
+      select: { chi_phi_uoc_tinh: true },
+    });
+    const newTotalCost = allStops.reduce((sum, s) => sum + Number(s.chi_phi_uoc_tinh || 0), 0);
+
+    await prisma.lich_trinhs.update({
+      where: { id: tripId },
+      data: {
+        tong_chi_phi_uoc_tinh: newTotalCost,
+        phien_ban: { increment: 1 },
+      },
+    });
+
+    const fullUpdated = await loadFullTrip(tripId, userId);
+    res.json({
+      success: true,
+      message: 'Đã xóa chặng tham quan',
+      data: serializeTrip(fullUpdated),
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
