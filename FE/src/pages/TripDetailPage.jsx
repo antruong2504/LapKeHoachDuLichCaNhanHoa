@@ -866,12 +866,14 @@ export default function TripDetailPage() {
                                 )}
 
                                 <div>
-                                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Hoạt động chi tiết</label>
+                                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                                    Các hoạt động chi tiết (nhấn Enter để xuống dòng)
+                                  </label>
                                   <textarea
-                                    rows="2"
+                                    rows="3"
                                     value={stopEditForm.ghi_chu}
                                     onChange={(e) => setStopEditForm({ ...stopEditForm, ghi_chu: e.target.value })}
-                                    className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800"
+                                    className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-800 resize-y"
                                   />
                                 </div>
 
@@ -906,7 +908,7 @@ export default function TripDetailPage() {
                             ) : (
                               <>
                                 {stop.ghi_chu && (
-                                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed bg-white p-3 rounded-xl border border-slate-100 mt-2">
+                                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line bg-white p-3 rounded-xl border border-slate-100 mt-2">
                                     {stop.ghi_chu}
                                   </p>
                                 )}

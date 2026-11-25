@@ -100,6 +100,8 @@ export default function TripPlannerPage() {
   // State khi tạo lại 1 ngày, tối ưu ngân sách & lưu
   const [isRegeneratingDay, setIsRegeneratingDay] = useState(false);
   const [isOptimizingBudget, setIsOptimizingBudget] = useState(false);
+  const [editingAiStopKey, setEditingAiStopKey] = useState(null);
+  const [editingAiActivity, setEditingAiActivity] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccessTripId, setSaveSuccessTripId] = useState(null);
 
@@ -906,7 +908,7 @@ export default function TripPlannerPage() {
                   className="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-bold rounded-2xl shadow-lg shadow-teal-600/30 hover:scale-[1.02] active:scale-[0.98] transition flex items-center justify-center gap-2.5"
                 >
                   <Sparkles className="w-5 h-5 text-amber-300 animate-spin" />
-                  <span>Tạo lịch trình bằng Gemini AI</span>
+                  <span>Tạo lịch trình bằng AI</span>
                   <ArrowRight className="w-5 h-5" />
                 </button>
               </div>
@@ -927,7 +929,7 @@ export default function TripPlannerPage() {
             </div>
 
             <h3 className="text-xl font-black text-slate-900 mb-2">
-              Gemini AI đang kiến tạo chuyến đi của bạn
+              AI đang tạo chuyến đi của bạn
             </h3>
             <p className="text-sm text-slate-600 mb-6">
               Vui lòng đợi giây lát, quá trình phân tích và tối ưu hóa đang diễn ra.
@@ -978,7 +980,7 @@ export default function TripPlannerPage() {
                 <div>
                   <div className="flex items-center gap-2 text-xs font-bold text-teal-600 uppercase tracking-wider mb-1">
                     <Sparkles className="w-4 h-4 text-teal-500" />
-                    <span>Lịch trình tối ưu hóa bởi Gemini AI</span>
+                    <span>Lịch trình tối ưu hóa bởi AI</span>
                   </div>
                   <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
                     {itineraryResult.ten_lich_trinh || 'Lịch trình du lịch cá nhân hóa'}
@@ -1304,9 +1306,58 @@ export default function TripPlannerPage() {
                               </p>
                             )}
 
-                            <p className="text-xs sm:text-sm text-slate-700 leading-relaxed bg-white p-3 rounded-xl border border-slate-100">
-                              {chang.hoat_dong || 'Tham quan, chụp ảnh và tận hưởng trải nghiệm địa phương.'}
-                            </p>
+                            {editingAiStopKey === `${itineraryResult.cac_ngay[activeDayIndex].thu_tu_ngay}-${cIdx}` ? (
+                              <div className="space-y-2 bg-white p-3 rounded-xl border border-teal-200">
+                                <textarea
+                                  rows="3"
+                                  value={editingAiActivity}
+                                  onChange={(e) => setEditingAiActivity(e.target.value)}
+                                  placeholder="Nhập các hoạt động tại điểm này (nhấn Enter để xuống dòng)..."
+                                  className="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:bg-white focus:outline-none focus:border-teal-500 resize-y"
+                                />
+                                <div className="flex justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingAiStopKey(null)}
+                                    className="px-3 py-1 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                                  >
+                                    Hủy
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const dayObj = itineraryResult.cac_ngay[activeDayIndex];
+                                      const next = (dayObj.cac_chang || []).map((item, idx) =>
+                                        idx === cIdx ? { ...item, hoat_dong: editingAiActivity } : item
+                                      );
+                                      syncUpdatedDayStops(dayObj.thu_tu_ngay, next);
+                                      setEditingAiStopKey(null);
+                                    }}
+                                    className="px-3 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold"
+                                  >
+                                    Lưu hoạt động
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="bg-white p-3 rounded-xl border border-slate-100 flex items-start justify-between gap-2">
+                                <p className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line flex-1">
+                                  {chang.hoat_dong || 'Tham quan, chụp ảnh và tận hưởng trải nghiệm địa phương.'}
+                                </p>
+                                {saveSuccessTripId === null && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingAiStopKey(`${itineraryResult.cac_ngay[activeDayIndex].thu_tu_ngay}-${cIdx}`);
+                                      setEditingAiActivity(chang.hoat_dong || '');
+                                    }}
+                                    className="text-[11px] font-semibold text-teal-700 hover:text-teal-800 shrink-0 px-2 py-0.5 rounded-md hover:bg-teal-50 cursor-pointer"
+                                  >
+                                    Sửa
+                                  </button>
+                                )}
+                              </div>
+                            )}
 
                             {chang.luu_y && (
                               <p className="mt-2 text-xs text-amber-800 bg-amber-50/70 border border-amber-100 px-3 py-2 rounded-xl flex items-start gap-1.5">

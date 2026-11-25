@@ -96,7 +96,10 @@ const ITINERARY_RESPONSE_SCHEMA = {
                 ten_dia_diem: { type: 'string' },
                 dia_chi: { type: 'string', description: 'Địa chỉ cụ thể của địa điểm' },
                 phuong_tien_di_chuyen: { type: 'string', description: 'Phương tiện gợi ý đến điểm này (VD: Taxi / Xe máy, Đi bộ, Xe khách / Tàu hỏa)' },
-                hoat_dong: { type: 'string' },
+                hoat_dong: {
+                  type: 'string',
+                  description: 'Các hoạt động cụ thể tại địa điểm (tại 1 điểm có thể liệt kê 2-3 việc nên làm, mỗi ý trên 1 dòng ngăn cách bằng \\n)',
+                },
                 luu_y: { type: 'string', description: 'Mẹo tham quan, lưu ý thời tiết, giờ mở cửa hoặc món nên thử' },
                 chi_phi_uoc_tinh: { type: 'number' },
               },

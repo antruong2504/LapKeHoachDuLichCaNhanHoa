@@ -265,12 +265,15 @@ function SortableStopCard({
           </div>
 
           <div>
-            <input
-              type="text"
+            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+              Các hoạt động tại điểm này (nhấn Enter để xuống dòng)
+            </label>
+            <textarea
+              rows="3"
               value={stop.ghi_chu || ''}
               onChange={(e) => onUpdateStop(index, { ghi_chu: e.target.value })}
-              placeholder="Nhập mô tả hoạt động..."
-              className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-teal-500"
+              placeholder="Nhập các hoạt động tại điểm này (nhấn Enter để xuống dòng)..."
+              className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-700 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-teal-500 resize-y"
             />
           </div>
         </div>
