@@ -681,6 +681,7 @@ export default function TripDetailPage() {
                             <img
                               src={
                                 stop.dia_diem?.anh_dai_dien ||
+                                stop.anh_dai_dien_luu ||
                                 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=500'
                               }
                               alt={stop.ten_dia_diem_luu}

@@ -30,6 +30,7 @@ const serializeTrip = (trip) => {
         kinh_do_luu: stop.kinh_do_luu ? Number(stop.kinh_do_luu) : null,
         chi_phi_uoc_tinh: stop.chi_phi_uoc_tinh ? Number(stop.chi_phi_uoc_tinh) : 0,
         dia_diem_da_xoa: stop.dia_diem?.trang_thai === 'da_xoa',
+        anh_dai_dien_luu: stop.dia_diem?.anh_dai_dien || aiStop?.anh_dai_dien || null,
         phuong_tien_di_chuyen: aiStop?.phuong_tien_di_chuyen || '',
         thoi_gian_di_chuyen_phut: aiStop?.thoi_gian_di_chuyen_phut ? Number(aiStop.thoi_gian_di_chuyen_phut) : 0,
         khoang_cach_km: aiStop?.khoang_cach_km ? Number(aiStop.khoang_cach_km) : 0,
@@ -338,6 +339,10 @@ export const getTrips = async (req, res) => {
       where: { tai_khoan_id: BigInt(userId) },
       include: {
         tinh_thanh: true,
+        ban_nhap_ais: {
+          orderBy: { id: 'desc' },
+          take: 1,
+        },
         ngays: {
           orderBy: { thu_tu_ngay: 'asc' },
           include: {

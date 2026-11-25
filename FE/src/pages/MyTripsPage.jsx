@@ -92,7 +92,7 @@ export default function MyTripsPage() {
       if (searchTerm.trim()) {
         const term = searchTerm.toLowerCase();
         const titleMatch = (trip.ten_lich_trinh || '').toLowerCase().includes(term);
-        const provMatch = (trip.tinh_thanh?.ten_tinh_thanh || '').toLowerCase().includes(term);
+        const provMatch = (trip.ai_metadata?.ten_tinh_thanh || trip.tinh_thanh?.ten_tinh_thanh || '').toLowerCase().includes(term);
         if (!titleMatch && !provMatch) return false;
       }
 
@@ -292,7 +292,7 @@ export default function MyTripsPage() {
                     <div className="absolute bottom-3 left-3.5 right-3.5 flex items-center justify-between text-white text-xs">
                       <span className="font-semibold flex items-center gap-1 drop-shadow">
                         <MapPin className="w-3.5 h-3.5 text-teal-400" />
-                        {trip.tinh_thanh?.ten_tinh_thanh || 'Việt Nam'}
+                        {trip.ai_metadata?.ten_tinh_thanh || trip.tinh_thanh?.ten_tinh_thanh || 'Việt Nam'}
                       </span>
                       <span className="font-semibold drop-shadow">
                         {trip.ngays?.length || 1} ngày • {totalStops} chặng
