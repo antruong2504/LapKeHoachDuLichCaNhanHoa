@@ -9,19 +9,20 @@
 
 ## 1. TỔNG QUAN TIẾN ĐỘ TOÀN DỰ ÁN
 
-| Hạng mục | Đã hoàn thành | Tổng số | Tỷ lệ | Trạng thái trực quan |
-| :--- | :---: | :---: | :---: | :--- |
-| **Giai đoạn triển khai** | **5 / 5** | 5 giai đoạn | **100%** | `[████████████████████] 100%` ✅ (Hoàn thành toàn bộ 5 giai đoạn & 3 Sprint) |
-| **Product Backlog (PB)** | **20 / 20** | 20 PB | **100%** | `[████████████████████] 100%` ✅ (Hoàn tất 100% Sprint 1, Sprint 2 và Sprint 3) |
-| **Cơ sở dữ liệu (Supabase)**| **22 / 22** | 22 bảng | **100%** | `[████████████████████] 100%` ✅ |
-| **Màn hình giao diện (UI)**| **39 / 39** | 39 màn hình | **100%** | `[████████████████████] 100%` ✅ (Hoàn thành 100% UI_01–39 + Layouts) |
-| **Bộ tài liệu & Guardrails** | **13 / 13** | 13 file | **100%** | `[████████████████████] 100%` ✅ |
+| Hạng mục                     | Đã hoàn thành |   Tổng số   |  Tỷ lệ   | Trạng thái trực quan                                                            |
+| :--------------------------- | :-----------: | :---------: | :------: | :------------------------------------------------------------------------------ |
+| **Giai đoạn triển khai**     |   **5 / 5**   | 5 giai đoạn | **100%** | `[████████████████████] 100%` ✅ (Hoàn thành toàn bộ 5 giai đoạn & 3 Sprint)    |
+| **Product Backlog (PB)**     |  **20 / 20**  |    20 PB    | **100%** | `[████████████████████] 100%` ✅ (Hoàn tất 100% Sprint 1, Sprint 2 và Sprint 3) |
+| **Cơ sở dữ liệu (Supabase)** |  **22 / 22**  |   22 bảng   | **100%** | `[████████████████████] 100%` ✅                                                |
+| **Màn hình giao diện (UI)**  |  **39 / 39**  | 39 màn hình | **100%** | `[████████████████████] 100%` ✅ (Hoàn thành 100% UI_01–39 + Layouts)           |
+| **Bộ tài liệu & Guardrails** |  **13 / 13**  |   13 file   | **100%** | `[████████████████████] 100%` ✅                                                |
 
 ---
 
 ## 2. TIẾN ĐỘ CHI TIẾT THEO 5 GIAI ĐOẠN
 
 ### 🟢 GIAI ĐOẠN 0: Khảo sát, Guardrails & Quản lý dự án
+
 - **Thời gian:** 22/11/2026
 - **Trạng thái:** `[x] ĐÃ HOÀN THÀNH (100%)` ✅
 - **Checklist công việc:**
@@ -48,6 +49,7 @@
 ---
 
 ### 🟢 GIAI ĐOẠN 1: Database thật (22 bảng Supabase Cloud) + Khung BE/FE + Core Services
+
 - **Thời gian:** 22/11/2026
 - **Trạng thái:** `[x] ĐÃ HOÀN THÀNH (100%)` ✅
 - **Checklist công việc:**
@@ -58,7 +60,7 @@
   - [x] Chuyển đổi và tinh chỉnh các Service Core sang `BE/src/services/`:
     - [x] `aiService.js` (Google Gemini AI, Structured JSON output, ràng buộc địa điểm trong DB, cảnh báo vượt ngân sách).
     - [x] `mapService.js` (Leaflet, Haversine, OSRM routing, thuật toán TSP tìm đường ngắn nhất tối đa 10 điểm).
-    - [x] `weatherService.js` (OpenWeatherMap API 5 ngày, xử lý cache 30 phút và fallback dữ liệu).
+    - [x] `weatherService.js` (OpenWeatherMap API 7 ngày, xử lý cache 30 phút và fallback dữ liệu).
     - [x] `security.js` & `authMiddleware.js` (JWT, bcryptjs, helmet, CORS, kiểm tra tài khoản bị khóa).
     - [x] `sockets/socketHandler.js` (Socket.io server cho phòng chat `PB12` và thông báo `PB13`).
     - [x] `docs/swagger.js` (Swagger UI API Docs tại `/api/docs`).
@@ -76,6 +78,7 @@
 ---
 
 ### 🟢 GIAI ĐOẠN 2: Triển khai Sprint 1 (`PB01, PB02, PB03, PB15, PB19`)
+
 - **Thời gian:** Sprint 1 (22/11 – 23/11/2026)
 - **Trạng thái:** `[x] ĐÃ HOÀN THÀNH 100% (Sprint 1: 5/5 PB)` ✅
 - **Checklist công việc:**
@@ -99,6 +102,7 @@
 ---
 
 ### 🟢 GIAI ĐOẠN 3: Triển khai Sprint 2 (`PB04, PB05, PB06, PB07, PB08, PB09, PB20`)
+
 - **Thời gian thực hiện:** Sprint 2 (23/11/2026)
 - **Trạng thái:** `[x] ĐÃ HOÀN THÀNH 100% (Sprint 2: 7/7 PB)` ✅
 - **Checklist công việc:**
@@ -112,8 +116,8 @@
     - [x] BE: Tích hợp OSRM routing (`/api/maps/optimize-route`, `/api/maps/calculate-route`), thuật toán TSP Nearest Neighbor tìm lộ trình ngắn nhất (tối đa 10 địa điểm/ngày), tính khoảng cách Haversine và thời gian di chuyển từng chặng.
     - [x] FE: Giao diện bố cục chia đôi `MapRoutePage.jsx` (`UI_07, UI_12`): Panel trái nhập điểm xuất phát, gợi ý preset nhanh, kéo thả sắp xếp chặng `@dnd-kit`, thêm điểm dừng từ CSDL, thẻ thống kê km/phút, tùy chọn vòng khép kín; Panel phải bản đồ Leaflet OpenStreetMap, đánh số marker từng chặng, vẽ đường Polyline thực tế và popup thông tin.
   - [x] **PB07: Xem dự báo thời tiết (`UI_06, UI_11`)** ✅ (Hoàn thành 23/11/2026)
-    - [x] BE: Service OpenWeatherMap API dự báo 5 ngày theo tọa độ/tỉnh thành (`/api/weather`), bộ nhớ đệm Cache 30 phút, cơ chế dữ liệu fallback khí tượng dự phòng an toàn.
-    - [x] FE: Giao diện thời tiết chuyên sâu `WeatherPage.jsx` (`UI_06, UI_11`): Thẻ thời tiết trực quan nhiệt độ/độ ẩm/gió/tầm nhìn, gợi ý trang phục & hoạt động AI, lưới dự báo 5 ngày, thanh chọn nhanh các điểm đến du lịch Việt Nam, Shimmer loading và nút "Thử lại" khi mất kết nối.
+    - [x] BE: Service OpenWeatherMap API dự báo 7 ngày theo tọa độ/tỉnh thành (`/api/weather`), bộ nhớ đệm Cache 30 phút, cơ chế dữ liệu fallback khí tượng dự phòng an toàn.
+    - [x] FE: Giao diện thời tiết chuyên sâu `WeatherPage.jsx` (`UI_06, UI_11`): Thẻ thời tiết trực quan nhiệt độ/độ ẩm/gió/tầm nhìn, gợi ý trang phục & hoạt động AI, lưới dự báo 7 ngày, thanh chọn nhanh các điểm đến du lịch Việt Nam, Shimmer loading và nút "Thử lại" khi mất kết nối.
   - [x] **PB08: Tạo lịch trình du lịch bằng Gemini AI (`UI_17, UI_18`)** ✅ (Hoàn thành 23/11/2026)
     - [x] BE: Nhận 6 thông tin bắt buộc (`tinh_thanh_id`, `ngay_bat_dau`, `ngay_ket_thuc`, `ngan_sach_du_kien`, `so_luong_nguoi`, `so_thich`), truy vấn danh sách địa điểm hợp lệ trong CSDL Supabase, prompt Gemini AI theo JSON Schema chuẩn, kiểm tra số ngày (tối đa 14 ngày), cảnh báo vượt ngân sách, lưu bản nháp vào `ban_nhap_ais`, API tạo lại từng ngày `POST /api/ai/regenerate-day`, API lưu bản nháp chính thức `POST /api/ai/save-draft` (Prisma transaction mở rộng timeout, lưu bảo toàn toàn vẹn dữ liệu Snapshot tại `lich_trinh_chi_tiets`).
     - [x] FE: Màn hình nhập 6 thông tin bắt buộc `TripPlannerPage.jsx` (`UI_17`), chọn nhanh ngân sách & tăng giảm số người, tags sở thích trực quan, màn hình hiệu ứng loading Gemini AI, màn hình kết quả theo từng ngày (`UI_18`), tabs chọn ngày, thẻ chặng Sáng/Chiều/Tối chi tiết kèm ảnh/thời gian/chi phí/mô tả hoạt động, nút "Tạo lại ngày này", nút "Lập lại từ đầu", nút "Lưu vào tài khoản" kèm modal thông báo thành công.
@@ -128,6 +132,7 @@
 ---
 
 ### 🟢 GIAI ĐOẠN 4: Triển khai Sprint 3 (`PB10, PB11, PB12, PB13, PB14, PB16, PB17, PB18`)
+
 - **Thời gian thực hiện:** Sprint 3 (24/11/2026)
 - **Trạng thái:** `[x] ĐÃ HOÀN THÀNH 100% (Sprint 3: 8/8 PB)` ✅
 - **Checklist công việc:**
@@ -161,37 +166,37 @@
 
 ## 3. BẢNG TRẠNG THÁI CHI TIẾT 20 MỤC PRODUCT BACKLOG (PB01 - PB20)
 
-| Mã PB | Tên chức năng | Sprint | Phụ trách FE | Phụ trách BE | Trạng thái hiện tại | Màn hình liên quan |
-| :---: | :--- | :---: | :---: | :---: | :---: | :--- |
-| **PB01** | Đăng ký tài khoản | Sprint 1 | Frontend Team | Backend Team | ✅ `HOÀN THÀNH` | `UI_01` |
-| **PB02** | Đăng nhập hệ thống | Sprint 1 | Frontend Team | Backend Team | ✅ `HOÀN THÀNH` | `UI_02` |
-| **PB03** | Quản lý hồ sơ cá nhân | Sprint 1 | Frontend Team | Backend Team | ✅ `HOÀN THÀNH` | `UI_13, UI_14` |
-| **PB04** | Quản lý danh sách yêu thích | Sprint 2 | Frontend Team | Backend Team | ✅ `HOÀN THÀNH` | `UI_15` |
-| **PB05** | Tìm kiếm và lọc địa điểm | Sprint 2 | Frontend Team | Backend Team | ✅ `HOÀN THÀNH` | `UI_03–05, UI_08–10` |
-| **PB06** | Xem bản đồ và lộ trình | Sprint 2 | Frontend Team | AI & Maps Team | ✅ `HOÀN THÀNH` | `UI_07, UI_12` |
-| **PB07** | Xem dự báo thời tiết | Sprint 2 | Frontend Team | AI & Maps Team | ✅ `HOÀN THÀNH` | `UI_06, UI_11` |
-| **PB08** | Tạo lịch trình bằng AI | Sprint 2 | Frontend Team | AI & Maps Team | ✅ `HOÀN THÀNH` | `UI_17, UI_18` |
-| **PB09** | Quản lý lịch trình | Sprint 2 | Frontend Team | Backend Team | ✅ `HOÀN THÀNH` | `UI_20–22` |
-| **PB10** | Đánh giá địa điểm | Sprint 3 | Frontend Team | Realtime Team | ✅ `HOÀN THÀNH` | `UI_16` |
-| **PB11** | Chia sẻ cẩm nang du lịch | Sprint 3 | Frontend Team | Realtime Team | ✅ `HOÀN THÀNH` | `UI_23` |
-| **PB12** | Trò chuyện nhóm | Sprint 3 | Frontend Team | Realtime Team | ✅ `HOÀN THÀNH` | `UI_24` |
-| **PB13** | Nhận thông báo | Sprint 3 | Frontend Team | Realtime Team | ✅ `HOÀN THÀNH` | `UI_25` |
-| **PB14** | Admin Quản lý cẩm nang | Sprint 3 | Frontend Team | QA & Admin Team | ✅ `HOÀN THÀNH` | `UI_34–36` |
-| **PB15** | Admin Quản lý danh mục | Sprint 1 | Frontend Team | QA & Admin Team | ✅ `HOÀN THÀNH` | `UI_29, UI_30` |
-| **PB16** | Admin Quản lý tài khoản | Sprint 3 | Frontend Team | QA & Admin Team | ✅ `HOÀN THÀNH` | `UI_31–33` |
-| **PB17** | Admin Quản lý đánh giá | Sprint 3 | Frontend Team | Realtime Team | ✅ `HOÀN THÀNH` | `UI_37–39` |
-| **PB18** | Admin Thống kê và báo cáo | Sprint 3 | Frontend Team | Backend Team | ✅ `HOÀN THÀNH` | `UI_26` |
-| **PB19** | Admin Quản lý địa điểm | Sprint 1 | Frontend Team | Backend Team | ✅ `HOÀN THÀNH` | `UI_27, UI_28` |
-| **PB20** | Tạo lịch trình thủ công | Sprint 2 | Frontend Team | Backend Team | ✅ `HOÀN THÀNH` | `UI_19` |
+|  Mã PB   | Tên chức năng               |  Sprint  | Phụ trách FE  |  Phụ trách BE   | Trạng thái hiện tại | Màn hình liên quan   |
+| :------: | :-------------------------- | :------: | :-----------: | :-------------: | :-----------------: | :------------------- |
+| **PB01** | Đăng ký tài khoản           | Sprint 1 | Frontend Team |  Backend Team   |   ✅ `HOÀN THÀNH`   | `UI_01`              |
+| **PB02** | Đăng nhập hệ thống          | Sprint 1 | Frontend Team |  Backend Team   |   ✅ `HOÀN THÀNH`   | `UI_02`              |
+| **PB03** | Quản lý hồ sơ cá nhân       | Sprint 1 | Frontend Team |  Backend Team   |   ✅ `HOÀN THÀNH`   | `UI_13, UI_14`       |
+| **PB04** | Quản lý danh sách yêu thích | Sprint 2 | Frontend Team |  Backend Team   |   ✅ `HOÀN THÀNH`   | `UI_15`              |
+| **PB05** | Tìm kiếm và lọc địa điểm    | Sprint 2 | Frontend Team |  Backend Team   |   ✅ `HOÀN THÀNH`   | `UI_03–05, UI_08–10` |
+| **PB06** | Xem bản đồ và lộ trình      | Sprint 2 | Frontend Team | AI & Maps Team  |   ✅ `HOÀN THÀNH`   | `UI_07, UI_12`       |
+| **PB07** | Xem dự báo thời tiết        | Sprint 2 | Frontend Team | AI & Maps Team  |   ✅ `HOÀN THÀNH`   | `UI_06, UI_11`       |
+| **PB08** | Tạo lịch trình bằng AI      | Sprint 2 | Frontend Team | AI & Maps Team  |   ✅ `HOÀN THÀNH`   | `UI_17, UI_18`       |
+| **PB09** | Quản lý lịch trình          | Sprint 2 | Frontend Team |  Backend Team   |   ✅ `HOÀN THÀNH`   | `UI_20–22`           |
+| **PB10** | Đánh giá địa điểm           | Sprint 3 | Frontend Team |  Realtime Team  |   ✅ `HOÀN THÀNH`   | `UI_16`              |
+| **PB11** | Chia sẻ cẩm nang du lịch    | Sprint 3 | Frontend Team |  Realtime Team  |   ✅ `HOÀN THÀNH`   | `UI_23`              |
+| **PB12** | Trò chuyện nhóm             | Sprint 3 | Frontend Team |  Realtime Team  |   ✅ `HOÀN THÀNH`   | `UI_24`              |
+| **PB13** | Nhận thông báo              | Sprint 3 | Frontend Team |  Realtime Team  |   ✅ `HOÀN THÀNH`   | `UI_25`              |
+| **PB14** | Admin Quản lý cẩm nang      | Sprint 3 | Frontend Team | QA & Admin Team |   ✅ `HOÀN THÀNH`   | `UI_34–36`           |
+| **PB15** | Admin Quản lý danh mục      | Sprint 1 | Frontend Team | QA & Admin Team |   ✅ `HOÀN THÀNH`   | `UI_29, UI_30`       |
+| **PB16** | Admin Quản lý tài khoản     | Sprint 3 | Frontend Team | QA & Admin Team |   ✅ `HOÀN THÀNH`   | `UI_31–33`           |
+| **PB17** | Admin Quản lý đánh giá      | Sprint 3 | Frontend Team |  Realtime Team  |   ✅ `HOÀN THÀNH`   | `UI_37–39`           |
+| **PB18** | Admin Thống kê và báo cáo   | Sprint 3 | Frontend Team |  Backend Team   |   ✅ `HOÀN THÀNH`   | `UI_26`              |
+| **PB19** | Admin Quản lý địa điểm      | Sprint 1 | Frontend Team |  Backend Team   |   ✅ `HOÀN THÀNH`   | `UI_27, UI_28`       |
+| **PB20** | Tạo lịch trình thủ công     | Sprint 2 | Frontend Team |  Backend Team   |   ✅ `HOÀN THÀNH`   | `UI_19`              |
 
 ---
 
 ## 4. NHẬT KÝ CẬP NHẬT TIẾN ĐỘ THEO MỐC THỜI GIAN
 
-| Ngày cập nhật | Người / AI cập nhật | Nội dung hoàn thành & Trạng thái |
-| :---: | :---: | :--- |
+| Ngày cập nhật  | Người / AI cập nhật  | Nội dung hoàn thành & Trạng thái                                                                                                                                                             |
+| :------------: | :------------------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **22/11/2026** | **AI Lead & Nhóm 1** | **Hoàn thành 100% Giai đoạn 0:** Khảo sát `AI-TripPlanner/`, phân tích 6 docx, tạo bộ 13 file Guardrails & Quản lý dự án, chốt Tech Stack Node.js + MySQL + Prisma + Socket.io + React Vite. |
-| *Dự kiến* | AI Lead & Hòa | **Giai đoạn 1:** Khởi tạo DB 22 bảng MySQL, nạp Seeder, dựng core services và khung UI TripMate. |
-| *Dự kiến* | Cả nhóm | **Giai đoạn 2:** Triển khai Sprint 1 (`PB01, PB02, PB03, PB15, PB19`). |
-| *Dự kiến* | Cả nhóm | **Giai đoạn 3:** Triển khai Sprint 2 (`PB04, PB05, PB06, PB07, PB08, PB09, PB20`). |
-| *Dự kiến* | Cả nhóm | **Giai đoạn 4:** Triển khai Sprint 3 (`PB10, PB11, PB12, PB13, PB14, PB16, PB17, PB18`). |
+|   _Dự kiến_    |    AI Lead & Hòa     | **Giai đoạn 1:** Khởi tạo DB 22 bảng MySQL, nạp Seeder, dựng core services và khung UI TripMate.                                                                                             |
+|   _Dự kiến_    |       Cả nhóm        | **Giai đoạn 2:** Triển khai Sprint 1 (`PB01, PB02, PB03, PB15, PB19`).                                                                                                                       |
+|   _Dự kiến_    |       Cả nhóm        | **Giai đoạn 3:** Triển khai Sprint 2 (`PB04, PB05, PB06, PB07, PB08, PB09, PB20`).                                                                                                           |
+|   _Dự kiến_    |       Cả nhóm        | **Giai đoạn 4:** Triển khai Sprint 3 (`PB10, PB11, PB12, PB13, PB14, PB16, PB17, PB18`).                                                                                                     |

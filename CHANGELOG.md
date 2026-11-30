@@ -152,7 +152,7 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
 
 ### Added - Sprint 2 (PB07: Xem dự báo thời tiết - UI_06, UI_11)
 - **Backend API (`/api/weather`):**
-  - Tích hợp OpenWeatherMap API dự báo 5 ngày theo tọa độ (`vi_do`, `kinh_do`) hoặc tên tỉnh thành (`tinh_thanh_id`, `city`).
+  - Tích hợp OpenWeatherMap API dự báo 7 ngày theo tọa độ (`vi_do`, `kinh_do`) hoặc tên tỉnh thành (`tinh_thanh_id`, `city`).
   - Phân tích và nhóm dữ liệu theo từng ngày với đầy đủ các chỉ số: Nhiệt độ hiện tại, nhiệt độ min/max, độ ẩm (%), tốc độ gió (km/h), mô tả thời tiết tiếng Việt và mã icon OpenWeather.
   - Bộ nhớ đệm Cache 30 phút (`Map` in-memory) tối ưu hóa hạn ngạch quota và tốc độ phản hồi (< 10ms cho các truy vấn lặp lại).
   - Tích hợp cơ chế fallback dữ liệu khí tượng dự phòng mô phỏng khi mất kết nối mạng hoặc lỗi dịch vụ ngoại vi.
@@ -161,12 +161,12 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - `WeatherPage.jsx` (`UI_06, UI_11`):
     - Thẻ thời tiết hiện tại trực quan với gradient Teal sang trọng, hiển thị nhiệt độ lớn, độ ẩm, tốc độ gió, cảm giác thực tế và tầm nhìn.
     - Bộ chỉ thị **Gợi ý trang phục du lịch AI** thông minh tự động đưa ra lời khuyên chuẩn bị đồ đạc và hoạt động phù hợp (nắng nóng, se lạnh, mưa gió, lý tưởng).
-    - Lưới 5 ngày dự báo tiếp theo với nhiệt độ, độ ẩm, sức gió và trạng thái thời tiết từng ngày.
+    - Lưới 7 ngày dự báo tiếp theo với nhiệt độ, độ ẩm, sức gió và trạng thái thời tiết từng ngày.
     - Thanh chọn nhanh các địa danh du lịch nổi tiếng của Việt Nam (Đà Nẵng, Hà Nội, TP.HCM, Hội An, Huế, Nha Trang, Đà Lạt, Phú Quốc, Sa Pa...).
     - Trạng thái Shimmer Loading skeleton và giao diện báo lỗi kèm nút "Thử lại".
   - `App.jsx`: Đăng ký route chính thức `/weather` dẫn đến `WeatherPage`.
 - **Kiểm thử tự động:**
-  - Script kiểm thử `BE/tests/test_pb07.js` đạt 100% (4/4 PASS) các tiêu chí lấy dữ liệu 5 ngày, chỉ số khí tượng, cache 30 phút và gọi API HTTP.
+  - Script kiểm thử `BE/tests/test_pb07.js` đạt 100% (4/4 PASS) các tiêu chí lấy dữ liệu 7 ngày, chỉ số khí tượng, cache 30 phút và gọi API HTTP.
 
 ### Added - Sprint 2 (PB06: Xem bản đồ và lộ trình - UI_07, UI_12)
 - **Backend API (`/api/maps`):**
