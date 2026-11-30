@@ -4,43 +4,135 @@ import prisma from '../config/db.js';
 import { uploadImageToSupabase } from '../config/supabase.js';
 import { createAndEmitNotification } from './notificationController.js';
 
+const GUIDE_TRIP_INCLUDE = {
+  select: {
+    id: true,
+    ten_lich_trinh: true,
+    ngan_sach_du_kien: true,
+    tong_chi_phi_uoc_tinh: true,
+    so_nguoi: true,
+    tinh_thanh: { select: { id: true, ten_tinh_thanh: true } },
+    ngays: {
+      orderBy: { thu_tu_ngay: 'asc' },
+      select: {
+        id: true,
+        thu_tu_ngay: true,
+        ngay_tham_quan: true,
+        chi_tiets: {
+          orderBy: { thu_tu: 'asc' },
+          select: {
+            id: true,
+            thu_tu: true,
+            buoi: true,
+            thoi_gian_du_kien: true,
+            ten_dia_diem_luu: true,
+            dia_chi_luu: true,
+            dia_diem: {
+              select: {
+                dia_diem_danh_mucs: {
+                  select: { danh_muc: { select: { ten_danh_muc: true } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
 // Helper format cẩm nang
-const formatGuide = (g) => ({
-  id: g.id.toString(),
-  tac_gia_id: g.tac_gia_id.toString(),
-  tieu_de: g.tieu_de,
-  mo_ta_ngan: g.mo_ta_ngan,
-  noi_dung: g.noi_dung,
-  anh_dai_dien: g.anh_dai_dien,
-  ngay_dang: g.ngay_dang,
-  tac_gia: g.tac_gia
-    ? {
-        id: g.tac_gia.id.toString(),
-        ho_ten: g.tac_gia.ho_ten,
-        anh_dai_dien: g.tac_gia.anh_dai_dien,
+const FOOD_KEYWORD_RE = /(ẩm thực|ăn uống|quán|nhà hàng|cà phê|coffee|cafe|trà sữa|bánh|phở|bún|hải sản|chợ đêm|streetfood|buffet)/i;
+
+const formatGuide = (g) => {
+  const soNgay = g.lich_trinh?.ngays?.length || 0;
+  let soDiem = 0;
+  let soDiemAnUong = 0;
+  let soDiemThamQuan = 0;
+
+  (g.lich_trinh?.ngays || []).forEach((n) => {
+    (n.chi_tiets || []).forEach((ct) => {
+      soDiem += 1;
+      const catNames = (ct.dia_diem?.dia_diem_danh_mucs || [])
+        .map((m) => m.danh_muc?.ten_danh_muc || '')
+        .join(' ');
+      if (FOOD_KEYWORD_RE.test(`${ct.ten_dia_diem_luu || ''} ${catNames}`)) {
+        soDiemAnUong += 1;
+      } else {
+        soDiemThamQuan += 1;
       }
-    : null,
-  hinh_anhs: (g.cam_nang_anh_lien_kets || []).map((link) => ({
-    id: link.hinh_anh.id.toString(),
-    duong_dan: link.hinh_anh.duong_dan,
-  })),
-  so_binh_luan: g._count?.binh_luan_cam_nangs ?? g.binh_luan_cam_nangs?.length ?? 0,
-  so_chia_se: g._count?.chia_se_cam_nangs ?? 0,
-  binh_luans: (g.binh_luan_cam_nangs || []).map((c) => ({
-    id: c.id.toString(),
-    cam_nang_id: c.cam_nang_id.toString(),
-    tai_khoan_id: c.tai_khoan_id.toString(),
-    noi_dung: c.noi_dung,
-    created_at: c.created_at,
-    tai_khoan: c.tai_khoan
+    });
+  });
+
+  const tongChiPhi = Number(
+    g.lich_trinh?.tong_chi_phi_uoc_tinh || g.lich_trinh?.ngan_sach_du_kien || 0
+  );
+  const soNguoi = Number(g.lich_trinh?.so_nguoi || 1) || 1;
+
+  return {
+    id: g.id.toString(),
+    tac_gia_id: g.tac_gia_id.toString(),
+    lich_trinh_id: g.lich_trinh_id ? g.lich_trinh_id.toString() : null,
+    tieu_de: g.tieu_de,
+    mo_ta_ngan: g.mo_ta_ngan,
+    noi_dung: g.noi_dung,
+    anh_dai_dien: g.anh_dai_dien,
+    ngay_dang: g.ngay_dang,
+    tac_gia: g.tac_gia
       ? {
-          id: c.tai_khoan.id.toString(),
-          ho_ten: c.tai_khoan.ho_ten,
-          anh_dai_dien: c.tai_khoan.anh_dai_dien,
+          id: g.tac_gia.id.toString(),
+          ho_ten: g.tac_gia.ho_ten,
+          anh_dai_dien: g.tac_gia.anh_dai_dien,
         }
       : null,
-  })),
-});
+    lich_trinh: g.lich_trinh
+      ? {
+          id: g.lich_trinh.id.toString(),
+          ten_lich_trinh: g.lich_trinh.ten_lich_trinh,
+          ten_tinh_thanh: g.lich_trinh.tinh_thanh?.ten_tinh_thanh || null,
+          so_ngay: soNgay,
+          so_diem: soDiem,
+          so_diem_an_uong: soDiemAnUong,
+          so_diem_tham_quan: soDiemThamQuan,
+          so_nguoi: soNguoi,
+          chi_phi_moi_nguoi: tongChiPhi > 0 ? Math.round(tongChiPhi / soNguoi) : 0,
+          ngays: (g.lich_trinh.ngays || []).map((n) => ({
+            id: n.id.toString(),
+            thu_tu_ngay: n.thu_tu_ngay,
+            ngay_tham_quan: n.ngay_tham_quan,
+            chi_tiets: (n.chi_tiets || []).map((ct) => ({
+              id: ct.id.toString(),
+              thu_tu: ct.thu_tu,
+              buoi: ct.buoi,
+              thoi_gian_du_kien: ct.thoi_gian_du_kien,
+              ten_dia_diem_luu: ct.ten_dia_diem_luu,
+              dia_chi_luu: ct.dia_chi_luu,
+            })),
+          })),
+        }
+      : null,
+    hinh_anhs: (g.cam_nang_anh_lien_kets || []).map((link) => ({
+      id: link.hinh_anh.id.toString(),
+      duong_dan: link.hinh_anh.duong_dan,
+    })),
+    so_binh_luan: g._count?.binh_luan_cam_nangs ?? g.binh_luan_cam_nangs?.length ?? 0,
+    so_chia_se: g._count?.chia_se_cam_nangs ?? 0,
+    binh_luans: (g.binh_luan_cam_nangs || []).map((c) => ({
+      id: c.id.toString(),
+      cam_nang_id: c.cam_nang_id.toString(),
+      tai_khoan_id: c.tai_khoan_id.toString(),
+      noi_dung: c.noi_dung,
+      created_at: c.created_at,
+      tai_khoan: c.tai_khoan
+        ? {
+            id: c.tai_khoan.id.toString(),
+            ho_ten: c.tai_khoan.ho_ten,
+            anh_dai_dien: c.tai_khoan.anh_dai_dien,
+          }
+        : null,
+    })),
+  };
+};
 
 // @desc  Lấy danh sách cẩm nang du lịch cộng đồng (PB11 - UI_23)
 // @route GET /api/guides
@@ -63,6 +155,7 @@ export const getGuides = async (req, res) => {
         tac_gia: {
           select: { id: true, ho_ten: true, anh_dai_dien: true },
         },
+        lich_trinh: GUIDE_TRIP_INCLUDE,
         cam_nang_anh_lien_kets: {
           include: { hinh_anh: true },
         },
@@ -96,6 +189,7 @@ export const getGuideById = async (req, res) => {
         tac_gia: {
           select: { id: true, ho_ten: true, anh_dai_dien: true },
         },
+        lich_trinh: GUIDE_TRIP_INCLUDE,
         cam_nang_anh_lien_kets: {
           include: { hinh_anh: true },
         },
@@ -189,7 +283,7 @@ export const uploadGuideImage = async (req, res) => {
 export const createGuide = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { tieu_de, mo_ta_ngan, noi_dung, anh_dai_dien, hinh_anh_ids, hinh_anh_urls } = req.body;
+    const { tieu_de, mo_ta_ngan, noi_dung, anh_dai_dien, hinh_anh_ids, hinh_anh_urls, lich_trinh_id } = req.body;
 
     if (!tieu_de || !tieu_de.trim()) {
       return res.status(400).json({
@@ -211,11 +305,21 @@ export const createGuide = async (req, res) => {
       anh_dai_dien?.trim() ||
       'https://images.unsplash.com/photo-1528127269322-539801943592?w=900';
 
+    let linkedTripId = null;
+    if (lich_trinh_id && !isNaN(lich_trinh_id)) {
+      const trip = await prisma.lich_trinhs.findFirst({
+        where: { id: BigInt(lich_trinh_id), tai_khoan_id: BigInt(userId) },
+        select: { id: true },
+      });
+      if (trip) linkedTripId = trip.id;
+    }
+
     const createdGuide = await prisma.$transaction(
       async (tx) => {
         const guide = await tx.cam_nangs.create({
           data: {
             tac_gia_id: BigInt(userId),
+            lich_trinh_id: linkedTripId,
             tieu_de: tieu_de.trim(),
             mo_ta_ngan: mo_ta_ngan?.trim() || noi_dung.trim().slice(0, 160),
             noi_dung: noi_dung.trim(),
@@ -278,6 +382,7 @@ export const createGuide = async (req, res) => {
             tac_gia: {
               select: { id: true, ho_ten: true, anh_dai_dien: true },
             },
+            lich_trinh: GUIDE_TRIP_INCLUDE,
             cam_nang_anh_lien_kets: {
               include: { hinh_anh: true },
             },
@@ -342,6 +447,18 @@ export const addGuideComment = async (req, res) => {
       },
     });
 
+    if (guide.tac_gia_id.toString() !== userId.toString()) {
+      try {
+        await createAndEmitNotification(req.app.get('io'), {
+          tai_khoan_id: guide.tac_gia_id.toString(),
+          tieu_de: 'Cẩm nang của bạn có bình luận mới',
+          noi_dung: `${comment.tai_khoan?.ho_ten || 'Một thành viên'} vừa bình luận về bài viết "${guide.tieu_de}".`,
+          loai_thong_bao: 'cam_nang',
+          du_lieu: { lien_ket: `/guides?id=${guideId.toString()}` },
+        });
+      } catch (_) {}
+    }
+
     res.status(201).json({
       success: true,
       message: 'Đã thêm bình luận thành công',
@@ -392,6 +509,18 @@ export const shareGuide = async (req, res) => {
     const totalShares = await prisma.chia_se_cam_nangs.count({
       where: { cam_nang_id: guideId },
     });
+
+    if (guide.tac_gia_id.toString() !== userId.toString()) {
+      try {
+        await createAndEmitNotification(req.app.get('io'), {
+          tai_khoan_id: guide.tac_gia_id.toString(),
+          tieu_de: 'Cẩm nang của bạn vừa được chia sẻ',
+          noi_dung: `Bài viết "${guide.tieu_de}" vừa nhận thêm 1 lượt chia sẻ mới từ cộng đồng.`,
+          loai_thong_bao: 'cam_nang',
+          du_lieu: { lien_ket: `/guides?id=${guideId.toString()}` },
+        });
+      } catch (_) {}
+    }
 
     res.json({
       success: true,

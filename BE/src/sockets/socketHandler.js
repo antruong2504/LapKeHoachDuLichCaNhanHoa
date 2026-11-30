@@ -59,7 +59,7 @@ export const setupSocketHandlers = (io) => {
         const { nhom_id, nguoi_gui_id, noi_dung } = data || {};
         if (!nhom_id || !nguoi_gui_id || !noi_dung || !noi_dung.trim()) return;
 
-        // Bảo mật: Kiểm tra người gửi có thuộc nhóm không
+        // Bảo mật: Kiểm tra người gửi có phải thành viên đã tham gia nhóm không
         const isMember = await prisma.thanh_vien_nhoms.findUnique({
           where: {
             nhom_id_tai_khoan_id: {
@@ -69,7 +69,7 @@ export const setupSocketHandlers = (io) => {
           },
         });
 
-        if (!isMember) {
+        if (!isMember || isMember.trang_thai !== 'da_tham_gia') {
           socket.emit('chat_error', {
             message: 'Từ chối gửi tin: Bạn không phải thành viên của nhóm này',
           });
@@ -82,6 +82,8 @@ export const setupSocketHandlers = (io) => {
             nhom_id: BigInt(nhom_id),
             nguoi_gui_id: BigInt(nguoi_gui_id),
             noi_dung: noi_dung.trim(),
+            loai_tin_nhan: data?.loai_tin_nhan || 'van_ban',
+            ...(data?.tep_dinh_kem ? { tep_dinh_kem: data.tep_dinh_kem } : {}),
           },
           include: {
             nguoi_gui: {
@@ -99,6 +101,8 @@ export const setupSocketHandlers = (io) => {
           id: newMsg.id.toString(),
           nhom_id: newMsg.nhom_id.toString(),
           noi_dung: newMsg.noi_dung,
+          loai_tin_nhan: newMsg.loai_tin_nhan || 'van_ban',
+          tep_dinh_kem: newMsg.tep_dinh_kem ?? null,
           created_at: newMsg.created_at,
           nguoi_gui: {
             id: newMsg.nguoi_gui.id.toString(),
