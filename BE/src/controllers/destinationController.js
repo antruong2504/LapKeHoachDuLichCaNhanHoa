@@ -9,7 +9,7 @@ import { scoreDestinationSearch } from '../utils/vietnameseSearch.js';
 const formatDestination = (d) => {
   const totalStars = d.danh_gias?.reduce((sum, g) => sum + g.so_sao, 0) || 0;
   const countRatings = d.danh_gias?.length || d._count?.danh_gias || 0;
-  const diem_danh_gia_tb = countRatings > 0 ? Number((totalStars / countRatings).toFixed(1)) : 4.8;
+  const diem_danh_gia_tb = countRatings > 0 ? Number((totalStars / countRatings).toFixed(1)) : 0;
 
   return {
     id: d.id.toString(),
@@ -27,35 +27,47 @@ const formatDestination = (d) => {
     kinh_do: d.kinh_do !== null ? Number(d.kinh_do) : null,
     gia_tham_quan: d.gia_tham_quan !== null ? Number(d.gia_tham_quan) : 0,
     anh_dai_dien: d.anh_dai_dien,
+    thoi_diem_ly_tuong: d.thoi_diem_ly_tuong || null,
+    trai_nghiem_noi_bat: Array.isArray(d.trai_nghiem_noi_bat) ? d.trai_nghiem_noi_bat : [],
     noi_bat: Boolean(d.noi_bat),
     trang_thai: d.trang_thai,
     phien_ban: d.phien_ban,
     created_at: d.created_at,
     updated_at: d.updated_at,
-    danh_mucs: d.dia_diem_danh_mucs ? d.dia_diem_danh_mucs.map((dm) => ({
-      id: dm.danh_muc.id.toString(),
-      ten_danh_muc: dm.danh_muc.ten_danh_muc,
-      nhom_danh_muc_id: dm.danh_muc.nhom_danh_muc_id.toString(),
-    })) : [],
+    danh_mucs: d.dia_diem_danh_mucs
+      ? d.dia_diem_danh_mucs
+          .filter((dm) => dm.danh_muc)
+          .map((dm) => ({
+            id: dm.danh_muc.id.toString(),
+            ten_danh_muc: dm.danh_muc.ten_danh_muc,
+            nhom_danh_muc_id: dm.danh_muc.nhom_danh_muc_id?.toString() || null,
+          }))
+      : [],
     hinh_anhs: d.dia_diem_hinh_anhs ? d.dia_diem_hinh_anhs.map((img) => ({
       id: img.id.toString(),
       duong_dan: img.duong_dan,
+      mo_ta: img.mo_ta || null,
       thu_tu: img.thu_tu,
     })) : [],
     diem_danh_gia_tb,
     so_danh_gia: countRatings,
     so_yeu_thich: d._count?.yeu_thichs || 0,
-    danh_gia_danh_sach: d.danh_gias?.map((g) => ({
-      id: g.id.toString(),
-      so_sao: g.so_sao,
-      noi_dung: g.noi_dung,
-      created_at: g.created_at,
-      nguoi_danh_gia: g.tai_khoan ? {
-        id: g.tai_khoan.id.toString(),
-        ho_ten: g.tai_khoan.ho_ten,
-        anh_dai_dien: g.tai_khoan.anh_dai_dien,
-      } : null,
-    })) || [],
+    danh_gia_danh_sach: d.danh_gias
+      ? d.danh_gias
+          .filter((g) => g.id != null)
+          .map((g) => ({
+            id: g.id.toString(),
+            so_sao: g.so_sao,
+            noi_dung: g.noi_dung,
+            hinh_anhs: Array.isArray(g.hinh_anhs) ? g.hinh_anhs : [],
+            created_at: g.created_at,
+            nguoi_danh_gia: g.tai_khoan ? {
+              id: g.tai_khoan.id.toString(),
+              ho_ten: g.tai_khoan.ho_ten,
+              anh_dai_dien: g.tai_khoan.anh_dai_dien,
+            } : null,
+          }))
+      : [],
   };
 };
 
@@ -65,6 +77,13 @@ export const getProvinces = async (req, res) => {
   try {
     const provinces = await prisma.tinh_thanh_phos.findMany({
       orderBy: { ten_tinh_thanh: 'asc' },
+      include: {
+        _count: {
+          select: {
+            dia_diems: { where: { trang_thai: 'hien_thi' } },
+          },
+        },
+      },
     });
     res.json({
       success: true,
@@ -72,6 +91,7 @@ export const getProvinces = async (req, res) => {
         id: p.id.toString(),
         ten_tinh_thanh: p.ten_tinh_thanh,
         ma_tinh_thanh: p.ma_tinh_thanh,
+        so_dia_diem: p._count?.dia_diems || 0,
       })),
     });
   } catch (error) {
@@ -93,6 +113,7 @@ export const getDestinations = async (req, res) => {
       danh_muc_id,
       trang_thai,
       noi_bat,
+      min_rating,
       sort,
     } = req.query;
 
@@ -114,6 +135,11 @@ export const getDestinations = async (req, res) => {
     // Lọc theo cờ nổi bật
     if (noi_bat !== undefined && noi_bat !== '') {
       where.noi_bat = noi_bat === 'true' || noi_bat === true || noi_bat === '1';
+    }
+
+    // Lọc theo điểm đánh giá tối thiểu
+    if (min_rating !== undefined && min_rating !== '' && !Number.isNaN(Number(min_rating))) {
+      where.diem_danh_gia_tb = { gte: Number(min_rating) };
     }
 
     // Tìm kiếm thông minh tiếng Việt (có dấu/không dấu, hoa/thường, đa trường, chịu lỗi gõ nhầm)
@@ -272,6 +298,32 @@ export const getDestinationById = async (req, res) => {
   }
 };
 
+const normalizeSubImages = (hinhAnhPhu, diaDiemId) => {
+  if (!Array.isArray(hinhAnhPhu)) return [];
+  return hinhAnhPhu
+    .map((item, idx) => {
+      const url = typeof item === 'string' ? item.trim() : (item?.duong_dan || '').trim();
+      const moTa = typeof item === 'object' && item?.mo_ta ? String(item.mo_ta).trim().slice(0, 255) : null;
+      return {
+        dia_diem_id: diaDiemId,
+        duong_dan: url,
+        mo_ta: moTa || null,
+        thu_tu: idx + 1,
+      };
+    })
+    .filter((img) => Boolean(img.duong_dan));
+};
+
+const normalizeExperiences = (raw) => {
+  const list = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+      ? raw.split('\n')
+      : [];
+  const cleaned = list.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 4);
+  return cleaned.length > 0 ? cleaned : null;
+};
+
 // @desc  Admin tạo mới địa điểm du lịch (PB19, UI_28)
 // @route POST /api/destinations
 export const createDestination = async (req, res) => {
@@ -286,6 +338,8 @@ export const createDestination = async (req, res) => {
       kinh_do,
       gia_tham_quan,
       anh_dai_dien,
+      thoi_diem_ly_tuong,
+      trai_nghiem_noi_bat,
       noi_bat,
       danh_muc_ids,
       hinh_anh_phu,
@@ -319,6 +373,8 @@ export const createDestination = async (req, res) => {
           kinh_do: kinh_do !== undefined && kinh_do !== '' && kinh_do !== null ? Number(kinh_do) : null,
           gia_tham_quan: gia_tham_quan !== undefined && gia_tham_quan !== '' && gia_tham_quan !== null ? Number(gia_tham_quan) : 0,
           anh_dai_dien: anh_dai_dien || null,
+          thoi_diem_ly_tuong: thoi_diem_ly_tuong ? String(thoi_diem_ly_tuong).trim().slice(0, 100) : null,
+          trai_nghiem_noi_bat: normalizeExperiences(trai_nghiem_noi_bat),
           noi_bat: Boolean(noi_bat),
           trang_thai: 'hien_thi',
           phien_ban: 1,
@@ -338,14 +394,10 @@ export const createDestination = async (req, res) => {
       }
 
       // 3. Thêm danh sách ảnh phụ nếu có
-      if (Array.isArray(hinh_anh_phu) && hinh_anh_phu.length > 0) {
-        const images = hinh_anh_phu.map((url, idx) => ({
-          dia_diem_id: newDest.id,
-          duong_dan: url,
-          thu_tu: idx + 1,
-        }));
+      const subImages = normalizeSubImages(hinh_anh_phu, newDest.id);
+      if (subImages.length > 0) {
         await tx.dia_diem_hinh_anhs.createMany({
-          data: images,
+          data: subImages,
         });
       }
 
@@ -387,6 +439,8 @@ export const updateDestination = async (req, res) => {
       kinh_do,
       gia_tham_quan,
       anh_dai_dien,
+      thoi_diem_ly_tuong,
+      trai_nghiem_noi_bat,
       noi_bat,
       trang_thai,
       phien_ban,
@@ -430,6 +484,12 @@ export const updateDestination = async (req, res) => {
       if (kinh_do !== undefined) updateData.kinh_do = kinh_do !== '' && kinh_do !== null ? Number(kinh_do) : null;
       if (gia_tham_quan !== undefined) updateData.gia_tham_quan = gia_tham_quan !== '' && gia_tham_quan !== null ? Number(gia_tham_quan) : 0;
       if (anh_dai_dien !== undefined) updateData.anh_dai_dien = anh_dai_dien || null;
+      if (thoi_diem_ly_tuong !== undefined) {
+        updateData.thoi_diem_ly_tuong = thoi_diem_ly_tuong ? String(thoi_diem_ly_tuong).trim().slice(0, 100) : null;
+      }
+      if (trai_nghiem_noi_bat !== undefined) {
+        updateData.trai_nghiem_noi_bat = normalizeExperiences(trai_nghiem_noi_bat);
+      }
       if (noi_bat !== undefined) updateData.noi_bat = Boolean(noi_bat);
       if (trang_thai !== undefined) updateData.trang_thai = trang_thai;
 
@@ -462,14 +522,10 @@ export const updateDestination = async (req, res) => {
           where: { dia_diem_id: id },
         });
 
-        if (hinh_anh_phu.length > 0) {
-          const images = hinh_anh_phu.map((url, idx) => ({
-            dia_diem_id: id,
-            duong_dan: url,
-            thu_tu: idx + 1,
-          }));
+        const subImages = normalizeSubImages(hinh_anh_phu, id);
+        if (subImages.length > 0) {
           await tx.dia_diem_hinh_anhs.createMany({
-            data: images,
+            data: subImages,
           });
         }
       }

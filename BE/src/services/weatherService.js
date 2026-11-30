@@ -56,8 +56,8 @@ const fetchFromOpenMeteo = async (lat, lon, cityName) => {
     params: {
       latitude: lat,
       longitude: lon,
-      current: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m',
-      daily: 'weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,relative_humidity_2m_mean',
+      current: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,visibility',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,relative_humidity_2m_mean,precipitation_probability_max,uv_index_max',
       timezone: 'Asia/Ho_Chi_Minh',
       forecast_days: 7,
     },
@@ -92,6 +92,18 @@ const fetchFromOpenMeteo = async (lat, lon, cityName) => {
           ? current.wind_speed_10m
           : (daily.wind_speed_10m_max?.[idx] ?? 12)
       ),
+      kha_nang_mua:
+        daily.precipitation_probability_max?.[idx] != null
+          ? Math.round(daily.precipitation_probability_max[idx])
+          : null,
+      chi_so_uv:
+        daily.uv_index_max?.[idx] != null
+          ? Math.round(daily.uv_index_max[idx])
+          : null,
+      tam_nhin_km:
+        idx === 0 && current?.visibility != null
+          ? Math.round(current.visibility / 1000)
+          : null,
     };
   });
 
@@ -109,6 +121,10 @@ const fetchFromOpenMeteo = async (lat, lon, cityName) => {
       mo_ta: currentMapped.mo_ta,
       icon: currentMapped.icon,
       gio_kmh: Math.round(current?.wind_speed_10m ?? 12),
+      kha_nang_mua: dailyForecasts[0]?.kha_nang_mua ?? null,
+      chi_so_uv: dailyForecasts[0]?.chi_so_uv ?? null,
+      tam_nhin_km:
+        current?.visibility != null ? Math.round(current.visibility / 1000) : 10,
     },
     du_bao_5_ngay: dailyForecasts,
   };

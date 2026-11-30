@@ -7,6 +7,7 @@ const formatNotification = (n) => ({
   tieu_de: n.tieu_de,
   noi_dung: n.noi_dung,
   loai_thong_bao: n.loai_thong_bao || 'he_thong',
+  du_lieu: n.du_lieu ?? null,
   da_doc: n.da_doc,
   created_at: n.created_at,
   read_at: n.read_at,
@@ -19,13 +20,17 @@ const formatNotification = (n) => ({
  * Helper tạo thông báo trong DB và phát realtime tới room user-{id}
  * Dùng chung cho PB13, PB14, PB16, PB17
  */
-export const createAndEmitNotification = async (io, { tai_khoan_id, tieu_de, noi_dung, loai_thong_bao = 'he_thong' }) => {
+export const createAndEmitNotification = async (
+  io,
+  { tai_khoan_id, tieu_de, noi_dung, loai_thong_bao = 'he_thong', du_lieu = null }
+) => {
   const created = await prisma.thong_baos.create({
     data: {
       tai_khoan_id: BigInt(tai_khoan_id),
       tieu_de,
       noi_dung,
       loai_thong_bao,
+      ...(du_lieu ? { du_lieu } : {}),
       da_doc: false,
     },
   });

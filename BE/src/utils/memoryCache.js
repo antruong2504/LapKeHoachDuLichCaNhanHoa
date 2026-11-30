@@ -64,3 +64,51 @@ export const invalidateOnMutation = (prefixes) => (req, res, next) => {
   });
   next();
 };
+
+/**
+ * Cache theo từng người dùng (req.user.id) cho các endpoint GET cá nhân.
+ */
+export const cacheUserResponse = (prefix, ttlMs = 45_000) => (req, res, next) => {
+  if (req.method !== 'GET' || !req.user?.id) return next();
+
+  const userPrefix = `${prefix}${req.user.id.toString()}:`;
+  const key = `${userPrefix}${req.originalUrl}`;
+  const cached = cacheStore.get(key);
+
+  if (cached && cached.expiresAt > Date.now()) {
+    res.set('X-Cache', 'HIT');
+    res.set('Cache-Control', 'private, max-age=10');
+    return res.status(200).json(cached.payload);
+  }
+
+  if (cached) cacheStore.delete(key);
+
+  const originalJson = res.json.bind(res);
+  res.json = (body) => {
+    if (res.statusCode >= 200 && res.statusCode < 300 && body && body.success !== false) {
+      if (cacheStore.size >= MAX_CACHE_ENTRIES) {
+        const oldestKey = cacheStore.keys().next().value;
+        cacheStore.delete(oldestKey);
+      }
+      cacheStore.set(key, { payload: body, expiresAt: Date.now() + ttlMs });
+      res.set('X-Cache', 'MISS');
+    }
+    return originalJson(body);
+  };
+
+  next();
+};
+
+/**
+ * Xóa cache của chính người dùng hiện tại khi phát sinh mutation
+ */
+export const invalidateUserOnMutation = (prefixes) => (req, res, next) => {
+  res.on('finish', () => {
+    if (res.statusCode >= 200 && res.statusCode < 400 && req.user?.id) {
+      const list = Array.isArray(prefixes) ? prefixes : [prefixes];
+      const uid = req.user.id.toString();
+      invalidateCache(list.map((p) => `${p}${uid}:`));
+    }
+  });
+  next();
+};

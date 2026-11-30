@@ -7,7 +7,12 @@ const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABAS
 
 export const supabase = createClient(supabaseUrl, supabaseKey);
 
-export const uploadImageToSupabase = async (fileBuffer, fileName, mimeType, bucket = 'tripmate-media') => {
+export const uploadImageToSupabase = async (
+  fileBuffer,
+  fileName,
+  mimeType,
+  bucket = process.env.SUPABASE_STORAGE_BUCKET || 'tripmate-media'
+) => {
   try {
     const filePath = `uploads/${Date.now()}_${fileName}`;
     const { data, error } = await supabase.storage

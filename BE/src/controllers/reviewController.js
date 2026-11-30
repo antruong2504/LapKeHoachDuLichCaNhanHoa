@@ -1,4 +1,7 @@
+import fs from 'fs';
+import path from 'path';
 import prisma from '../config/db.js';
+import { uploadImageToSupabase } from '../config/supabase.js';
 import { createAndEmitNotification } from './notificationController.js';
 
 // Helper tính lại và cập nhật điểm đánh giá trung bình vào bảng dia_diems
@@ -30,6 +33,7 @@ const formatReview = (r) => ({
   dia_diem_id: r.dia_diem_id ? r.dia_diem_id.toString() : null,
   so_sao: r.so_sao,
   noi_dung: r.noi_dung,
+  hinh_anhs: Array.isArray(r.hinh_anhs) ? r.hinh_anhs : [],
   created_at: r.created_at,
   nguoi_danh_gia: r.tai_khoan
     ? {
@@ -39,6 +43,39 @@ const formatReview = (r) => ({
       }
     : null,
 });
+
+// Helper upload hình ảnh đánh giá (tối đa 5 ảnh)
+const uploadReviewImages = async (files, userId, maxCount = 5) => {
+  const uploadedUrls = [];
+  if (!Array.isArray(files) || files.length === 0) return uploadedUrls;
+
+  for (let i = 0; i < Math.min(files.length, maxCount); i++) {
+    const file = files[i];
+    let finalUrl = null;
+    try {
+      finalUrl = await uploadImageToSupabase(
+        file.buffer,
+        `review_${userId}_${Date.now()}_${i}_${file.originalname}`,
+        file.mimetype
+      );
+    } catch (e) {
+      console.warn('Lỗi upload ảnh đánh giá lên Supabase, fallback local:', e.message);
+    }
+
+    if (!finalUrl) {
+      const uploadDir = path.join(process.cwd(), 'uploads/reviews');
+      if (!fs.existsSync(uploadDir)) {
+        fs.mkdirSync(uploadDir, { recursive: true });
+      }
+      const ext = path.extname(file.originalname) || '.jpg';
+      const fileName = `review_${userId}_${Date.now()}_${i}${ext}`;
+      fs.writeFileSync(path.join(uploadDir, fileName), file.buffer);
+      finalUrl = `/uploads/reviews/${fileName}`;
+    }
+    uploadedUrls.push(finalUrl);
+  }
+  return uploadedUrls;
+};
 
 // @desc  Gửi đánh giá 1-5 sao cho địa điểm (PB10 - UI_16)
 // @route POST /api/reviews
@@ -89,13 +126,17 @@ export const createReview = async (req, res) => {
       });
     }
 
-    // 3. Tạo đánh giá mới trong bảng danh_gias
+    // 3. Upload hình ảnh đính kèm nếu có (tối đa 5 ảnh)
+    const uploadedUrls = await uploadReviewImages(req.files, userId, 5);
+
+    // 4. Tạo đánh giá mới trong bảng danh_gias
     const createdReview = await prisma.danh_gias.create({
       data: {
         tai_khoan_id: BigInt(userId),
         dia_diem_id: BigInt(dia_diem_id),
         so_sao: stars,
         noi_dung: cleanContent,
+        ...(uploadedUrls.length > 0 ? { hinh_anhs: uploadedUrls } : {}),
       },
       include: {
         tai_khoan: {
@@ -118,6 +159,108 @@ export const createReview = async (req, res) => {
     });
   } catch (error) {
     console.error('Lỗi createReview:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc  Chủ sở hữu cập nhật đánh giá của chính mình (PB10)
+// @route PUT /api/reviews/:id
+export const updateReview = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user.id;
+    const { so_sao, noi_dung, existing_images } = req.body;
+
+    if (!id || isNaN(id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID đánh giá không hợp lệ',
+      });
+    }
+
+    const existingReview = await prisma.danh_gias.findUnique({
+      where: { id: BigInt(id) },
+    });
+
+    if (!existingReview) {
+      return res.status(404).json({
+        success: false,
+        message: 'Không tìm thấy đánh giá',
+      });
+    }
+
+    if (existingReview.tai_khoan_id.toString() !== userId.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: 'Bạn chỉ được chỉnh sửa đánh giá của chính mình',
+      });
+    }
+
+    const stars = Number(so_sao);
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
+      return res.status(400).json({
+        success: false,
+        message: 'Số sao đánh giá phải là số nguyên từ 1 đến 5',
+        errors: [{ field: 'so_sao', message: 'Số sao phải từ 1 đến 5' }],
+      });
+    }
+
+    const cleanContent = noi_dung ? noi_dung.trim() : '';
+    if (!cleanContent) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng nhập nội dung nhận xét cho địa điểm',
+        errors: [{ field: 'noi_dung', message: 'Nội dung nhận xét không được để trống' }],
+      });
+    }
+
+    let keptImages = [];
+    if (existing_images !== undefined) {
+      try {
+        const parsed = typeof existing_images === 'string' ? JSON.parse(existing_images) : existing_images;
+        if (Array.isArray(parsed)) {
+          keptImages = parsed.filter((u) => typeof u === 'string' && u.trim());
+        }
+      } catch {
+        keptImages = Array.isArray(existingReview.hinh_anhs) ? existingReview.hinh_anhs : [];
+      }
+    } else if (Array.isArray(existingReview.hinh_anhs)) {
+      keptImages = existingReview.hinh_anhs;
+    }
+
+    const remainingSlots = Math.max(0, 5 - keptImages.length);
+    const uploadedUrls = await uploadReviewImages(req.files, userId, remainingSlots);
+    const finalImages = [...keptImages, ...uploadedUrls].slice(0, 5);
+
+    const updated = await prisma.danh_gias.update({
+      where: { id: BigInt(id) },
+      data: {
+        so_sao: stars,
+        noi_dung: cleanContent,
+        hinh_anhs: finalImages,
+      },
+      include: {
+        tai_khoan: {
+          select: { id: true, ho_ten: true, anh_dai_dien: true },
+        },
+      },
+    });
+
+    const ratingSummary = existingReview.dia_diem_id
+      ? await recalculateDestinationRating(existingReview.dia_diem_id)
+      : { diem_danh_gia_tb: 0, so_danh_gia: 0 };
+
+    res.json({
+      success: true,
+      message: 'Cập nhật đánh giá thành công',
+      data: {
+        review: formatReview(updated),
+        diem_danh_gia_tb: ratingSummary.diem_danh_gia_tb,
+        so_danh_gia: ratingSummary.so_danh_gia,
+      },
+    });
+  } catch (error) {
+    console.error('Lỗi updateReview:', error);
     res.status(500).json({ success: false, message: error.message });
   }
 };

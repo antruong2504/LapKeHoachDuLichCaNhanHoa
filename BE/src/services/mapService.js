@@ -7,6 +7,50 @@ const MAPS_USER_AGENT = process.env.MAPS_USER_AGENT || 'TripMate/1.0 (Educationa
 const osrmCache = new Map();
 const OSRM_CACHE_TTL_MS = 30 * 60 * 1000;
 
+// Trục hành lang Quốc lộ 1A / Cao tốc Bắc-Nam giữ lộ trình OSRM chạy hoàn toàn trong lãnh thổ Việt Nam
+const VN_DOMESTIC_CORRIDOR = [
+  { vi_do: 10.8231, kinh_do: 106.6297 }, // TP. Hồ Chí Minh
+  { vi_do: 10.9289, kinh_do: 108.1021 }, // Phan Thiết
+  { vi_do: 12.2388, kinh_do: 109.1967 }, // Nha Trang
+  { vi_do: 13.7830, kinh_do: 109.2197 }, // Quy Nhơn
+  { vi_do: 16.0544, kinh_do: 108.2022 }, // Đà Nẵng
+  { vi_do: 16.8163, kinh_do: 107.1003 }, // Đông Hà
+  { vi_do: 18.6796, kinh_do: 105.6813 }, // Vinh
+  { vi_do: 20.2506, kinh_do: 105.9745 }, // Ninh Bình
+  { vi_do: 21.0285, kinh_do: 105.8542 }, // Hà Nội
+];
+
+const isInsideVietnam = (lat, lon) =>
+  lat >= 8.1 && lat <= 23.5 && lon >= 102.1 && lon <= 109.6;
+
+const injectDomesticVietnamCorridor = (coordinates) => {
+  if (!Array.isArray(coordinates) || coordinates.length < 2) return coordinates;
+  const expanded = [coordinates[0]];
+
+  for (let i = 0; i < coordinates.length - 1; i++) {
+    const a = coordinates[i];
+    const b = coordinates[i + 1];
+    const latA = Number(a.vi_do);
+    const lonA = Number(a.kinh_do);
+    const latB = Number(b.vi_do);
+    const lonB = Number(b.kinh_do);
+
+    if (isInsideVietnam(latA, lonA) && isInsideVietnam(latB, lonB) && Math.abs(latB - latA) >= 2.2) {
+      const goingNorth = latB > latA;
+      const minLat = Math.min(latA, latB) + 0.4;
+      const maxLat = Math.max(latA, latB) - 0.4;
+      const via = VN_DOMESTIC_CORRIDOR
+        .filter((wp) => wp.vi_do >= minLat && wp.vi_do <= maxLat)
+        .sort((p1, p2) => (goingNorth ? p1.vi_do - p2.vi_do : p2.vi_do - p1.vi_do));
+
+      expanded.push(...via);
+    }
+    expanded.push(b);
+  }
+
+  return expanded;
+};
+
 /**
  * Tính khoảng cách đường chim bay giữa 2 tọa độ (Haversine Formula - km)
  */
@@ -74,8 +118,11 @@ export const fetchOsrmRoute = async (coordinates) => {
       return { totalDistanceKm: 0, totalDurationMin: 0, geometry: null };
     }
 
+    // Chèn các điểm trục nội địa Việt Nam cho các chặng dài Bắc-Nam để OSRM không đi xuyên Lào / Campuchia
+    const routedCoords = injectDomesticVietnamCorridor(coordinates);
+
     // Format OSRM: {lon1},{lat1};{lon2},{lat2};...
-    const coordsString = coordinates
+    const coordsString = routedCoords
       .map((c) => `${Number(c.kinh_do).toFixed(4)},${Number(c.vi_do).toFixed(4)}`)
       .join(';');
 
@@ -84,12 +131,20 @@ export const fetchOsrmRoute = async (coordinates) => {
       return cached.data;
     }
 
-    const url = `${OSRM_BASE_URL}/route/v1/driving/${coordsString}?overview=full&geometries=geojson`;
+    const requestOsrm = async (overviewMode, timeoutMs) => {
+      const url = `${OSRM_BASE_URL}/route/v1/driving/${coordsString}?overview=${overviewMode}&geometries=geojson`;
+      return axios.get(url, {
+        headers: { 'User-Agent': MAPS_USER_AGENT },
+        timeout: timeoutMs,
+      });
+    };
 
-    const response = await axios.get(url, {
-      headers: { 'User-Agent': MAPS_USER_AGENT },
-      timeout: 5000,
-    });
+    let response;
+    try {
+      response = await requestOsrm('full', 12000);
+    } catch {
+      response = await requestOsrm('simplified', 10000);
+    }
 
     if (response.data && response.data.routes && response.data.routes.length > 0) {
       const primaryRoute = response.data.routes[0];

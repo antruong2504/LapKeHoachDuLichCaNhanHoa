@@ -44,4 +44,42 @@ api.interceptors.response.use(
   }
 );
 
+// In-flight GET deduplication & short TTL cache cho dữ liệu danh mục ít thay đổi
+const inflightGets = new Map();
+const staticGetCache = new Map();
+const STATIC_CACHE_RULES = [
+  { pattern: /^\/destinations\/provinces/, ttl: 120_000 },
+  { pattern: /^\/categories/, ttl: 120_000 },
+];
+
+const rawGet = api.get.bind(api);
+api.get = (url, config = {}) => {
+  const key = `${url}::${JSON.stringify(config?.params || {})}`;
+  const staticRule = STATIC_CACHE_RULES.find((r) => r.pattern.test(url));
+  if (staticRule) {
+    const cached = staticGetCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) {
+      return Promise.resolve(cached.data);
+    }
+  }
+
+  if (inflightGets.has(key)) {
+    return inflightGets.get(key);
+  }
+
+  const reqPromise = rawGet(url, config)
+    .then((data) => {
+      if (staticRule) {
+        staticGetCache.set(key, { data, expiresAt: Date.now() + staticRule.ttl });
+      }
+      return data;
+    })
+    .finally(() => {
+      inflightGets.delete(key);
+    });
+
+  inflightGets.set(key, reqPromise);
+  return reqPromise;
+};
+
 export default api;
