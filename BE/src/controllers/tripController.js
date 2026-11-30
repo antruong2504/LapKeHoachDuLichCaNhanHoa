@@ -1,4 +1,5 @@
 import prisma from '../config/db.js';
+import { createAndEmitNotification } from './notificationController.js';
 
 // Helper serialize BigInt & Decimal cho JSON response (kèm dữ liệu AI phong phú từ bản nháp gốc nếu có)
 const serializeTrip = (trip) => {
@@ -8,7 +9,7 @@ const serializeTrip = (trip) => {
   const aiResult = linkedDraft?.noi_dung_ket_qua || null;
   const aiDays = Array.isArray(aiResult?.cac_ngay) ? aiResult.cac_ngay : [];
 
-  const { ban_nhap_ais, ...tripBase } = trip;
+  const { ban_nhap_ais, nhom_tro_chuyens, ...tripBase } = trip;
 
   const ngays = (trip.ngays || []).map((day) => {
     const aiDay = aiDays.find((d) => Number(d.thu_tu_ngay) === Number(day.thu_tu_ngay));
@@ -80,17 +81,39 @@ const serializeTrip = (trip) => {
         }
       : null,
     ngays,
+    nhoms: (nhom_tro_chuyens || []).map((g) => ({
+      id: g.id.toString(),
+      ten_nhom: g.ten_nhom,
+    })),
   };
 };
+
+const tripAccessWhere = (userId) => ({
+  OR: [
+    { tai_khoan_id: BigInt(userId) },
+    {
+      nhom_tro_chuyens: {
+        some: {
+          thanh_viens: {
+            some: { tai_khoan_id: BigInt(userId), trang_thai: 'da_tham_gia' },
+          },
+        },
+      },
+    },
+  ],
+});
 
 const loadFullTrip = async (tripId, userId) => {
   return await prisma.lich_trinhs.findFirst({
     where: {
       id: tripId,
-      tai_khoan_id: BigInt(userId),
+      ...tripAccessWhere(userId),
     },
     include: {
       tinh_thanh: true,
+      nhom_tro_chuyens: {
+        select: { id: true, ten_nhom: true },
+      },
       ban_nhap_ais: {
         orderBy: { id: 'desc' },
         take: 1,
@@ -375,6 +398,16 @@ export const createManualTrip = async (req, res) => {
       }
     );
 
+    try {
+      await createAndEmitNotification(req.app.get('io'), {
+        tai_khoan_id: userId,
+        tieu_de: 'Tạo lịch trình mới thành công',
+        noi_dung: `Lịch trình "${newTrip.ten_lich_trinh}" đã được lưu vào danh sách chuyến đi của bạn.`,
+        loai_thong_bao: 'lich_trinh',
+        du_lieu: { lien_ket: `/trips/${newTrip.id.toString()}` },
+      });
+    } catch (_) {}
+
     res.status(201).json({
       success: true,
       message: 'Tạo lịch trình thủ công thành công',
@@ -400,9 +433,12 @@ export const getTrips = async (req, res) => {
   try {
     const userId = req.user.id;
     const trips = await prisma.lich_trinhs.findMany({
-      where: { tai_khoan_id: BigInt(userId) },
+      where: tripAccessWhere(userId),
       include: {
         tinh_thanh: true,
+        nhom_tro_chuyens: {
+          select: { id: true, ten_nhom: true },
+        },
         ban_nhap_ais: {
           orderBy: { id: 'desc' },
           take: 1,
@@ -465,7 +501,7 @@ export const updateTrip = async (req, res) => {
     const { ten_lich_trinh, ngan_sach_du_kien, so_nguoi, so_thich, phien_ban } = req.body;
 
     const existing = await prisma.lich_trinhs.findFirst({
-      where: { id: tripId, tai_khoan_id: BigInt(userId) },
+      where: { id: tripId, ...tripAccessWhere(userId) },
     });
 
     if (!existing) {
@@ -513,7 +549,7 @@ export const updateTripDay = async (req, res) => {
     const { ghi_chu } = req.body;
 
     const trip = await prisma.lich_trinhs.findFirst({
-      where: { id: tripId, tai_khoan_id: BigInt(userId) },
+      where: { id: tripId, ...tripAccessWhere(userId) },
     });
     if (!trip) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy lịch trình' });
@@ -562,7 +598,7 @@ export const updateTripStop = async (req, res) => {
     } = req.body;
 
     const trip = await prisma.lich_trinhs.findFirst({
-      where: { id: tripId, tai_khoan_id: BigInt(userId) },
+      where: { id: tripId, ...tripAccessWhere(userId) },
       include: { ban_nhap_ais: { orderBy: { id: 'desc' }, take: 1 } },
     });
     if (!trip) {
@@ -653,6 +689,288 @@ export const updateTripStop = async (req, res) => {
   }
 };
 
+// @desc  Thêm chặng mới (từ CSDL hoặc tự do) vào 1 ngày trong lịch trình đã lưu
+// @route POST /api/trips/:id/days/:dayId/stops
+export const addTripStop = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const tripId = BigInt(req.params.id);
+    const dayId = BigInt(req.params.dayId);
+    const {
+      dia_diem_id,
+      ten_dia_diem_luu,
+      dia_chi_luu,
+      vi_do_luu,
+      kinh_do_luu,
+      buoi,
+      thoi_gian_du_kien,
+      chi_phi_uoc_tinh,
+      ghi_chu,
+    } = req.body;
+
+    const dayRecord = await prisma.lich_trinh_ngays.findFirst({
+      where: {
+        id: dayId,
+        lich_trinh_id: tripId,
+        lich_trinh: tripAccessWhere(userId),
+      },
+      include: { chi_tiets: { select: { thu_tu: true } } },
+    });
+
+    if (!dayRecord) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy ngày lịch trình' });
+    }
+
+    let snapshot = {
+      dia_diem_id: null,
+      ten_dia_diem_luu: ten_dia_diem_luu?.trim() || '',
+      dia_chi_luu: dia_chi_luu?.trim() || '',
+      vi_do_luu: vi_do_luu ? Number(vi_do_luu) : null,
+      kinh_do_luu: kinh_do_luu ? Number(kinh_do_luu) : null,
+      chi_phi_uoc_tinh: chi_phi_uoc_tinh !== undefined ? Number(chi_phi_uoc_tinh) : 0,
+    };
+
+    if (dia_diem_id && !isNaN(dia_diem_id)) {
+      const place = await prisma.dia_diems.findUnique({
+        where: { id: BigInt(dia_diem_id) },
+      });
+      if (place) {
+        snapshot = {
+          dia_diem_id: place.id,
+          ten_dia_diem_luu: place.ten_dia_diem,
+          dia_chi_luu: place.dia_chi || '',
+          vi_do_luu: place.vi_do ? Number(place.vi_do) : null,
+          kinh_do_luu: place.kinh_do ? Number(place.kinh_do) : null,
+          chi_phi_uoc_tinh:
+            chi_phi_uoc_tinh !== undefined
+              ? Number(chi_phi_uoc_tinh)
+              : place.gia_tham_quan
+              ? Number(place.gia_tham_quan)
+              : 0,
+        };
+      }
+    }
+
+    if (!snapshot.ten_dia_diem_luu) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng nhập hoặc chọn tên địa điểm',
+      });
+    }
+
+    const nextOrder =
+      dayRecord.chi_tiets.reduce((max, s) => Math.max(max, Number(s.thu_tu || 0)), 0) + 1;
+
+    await prisma.lich_trinh_chi_tiets.create({
+      data: {
+        lich_trinh_ngay_id: dayId,
+        dia_diem_id: snapshot.dia_diem_id,
+        thu_tu: nextOrder,
+        buoi: ['sang', 'chieu', 'toi'].includes(buoi) ? buoi : 'chieu',
+        thoi_gian_du_kien: thoi_gian_du_kien?.trim() || '14:00 - 16:00',
+        ten_dia_diem_luu: snapshot.ten_dia_diem_luu,
+        dia_chi_luu: snapshot.dia_chi_luu || null,
+        vi_do_luu: snapshot.vi_do_luu,
+        kinh_do_luu: snapshot.kinh_do_luu,
+        chi_phi_uoc_tinh: Number.isFinite(snapshot.chi_phi_uoc_tinh) ? snapshot.chi_phi_uoc_tinh : 0,
+        ghi_chu: ghi_chu?.trim() || `Tham quan ${snapshot.ten_dia_diem_luu}`,
+      },
+    });
+
+    const allStops = await prisma.lich_trinh_chi_tiets.findMany({
+      where: { lich_trinh_ngay: { lich_trinh_id: tripId } },
+      select: { chi_phi_uoc_tinh: true },
+    });
+    const newTotalCost = allStops.reduce((sum, s) => sum + Number(s.chi_phi_uoc_tinh || 0), 0);
+
+    await prisma.lich_trinhs.update({
+      where: { id: tripId },
+      data: {
+        tong_chi_phi_uoc_tinh: newTotalCost,
+        phien_ban: { increment: 1 },
+      },
+    });
+
+    const fullUpdated = await loadFullTrip(tripId, userId);
+    res.status(201).json({
+      success: true,
+      message: 'Đã thêm chặng tham quan mới',
+      data: serializeTrip(fullUpdated),
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc  Thêm ngày mới vào lịch trình đã lưu
+// @route POST /api/trips/:id/days
+export const addTripDay = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const tripId = BigInt(req.params.id);
+
+    const trip = await prisma.lich_trinhs.findFirst({
+      where: { id: tripId, ...tripAccessWhere(userId) },
+      include: { ngays: { orderBy: { thu_tu_ngay: 'desc' }, take: 1 } },
+    });
+    if (!trip) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy lịch trình' });
+    }
+
+    const lastDay = trip.ngays?.[0];
+    const nextOrder = (lastDay?.thu_tu_ngay || 0) + 1;
+    const baseDate = lastDay?.ngay_tham_quan
+      ? new Date(lastDay.ngay_tham_quan)
+      : new Date(trip.ngay_bat_dau);
+    if (lastDay) {
+      baseDate.setDate(baseDate.getDate() + 1);
+    }
+
+    await prisma.lich_trinh_ngays.create({
+      data: {
+        lich_trinh_id: tripId,
+        thu_tu_ngay: nextOrder,
+        ngay_tham_quan: baseDate,
+        ghi_chu: `Ngày ${nextOrder}: Khám phá các điểm đến mới`,
+      },
+    });
+
+    await prisma.lich_trinhs.update({
+      where: { id: tripId },
+      data: {
+        ngay_ket_thuc: baseDate,
+        phien_ban: { increment: 1 },
+      },
+    });
+
+    const fullUpdated = await loadFullTrip(tripId, userId);
+    res.status(201).json({
+      success: true,
+      message: `Đã thêm Ngày ${nextOrder} vào lịch trình`,
+      data: serializeTrip(fullUpdated),
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc  Xóa 1 ngày khỏi lịch trình đã lưu (giữ tối thiểu 1 ngày)
+// @route DELETE /api/trips/:id/days/:dayId
+export const deleteTripDay = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const tripId = BigInt(req.params.id);
+    const dayId = BigInt(req.params.dayId);
+
+    const trip = await prisma.lich_trinhs.findFirst({
+      where: { id: tripId, ...tripAccessWhere(userId) },
+      include: { ngays: { orderBy: { thu_tu_ngay: 'asc' } } },
+    });
+    if (!trip) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy lịch trình' });
+    }
+    if ((trip.ngays?.length || 0) <= 1) {
+      return res.status(400).json({ success: false, message: 'Lịch trình phải có ít nhất 1 ngày' });
+    }
+
+    const targetDay = trip.ngays.find((d) => d.id === dayId);
+    if (!targetDay) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy ngày cần xóa' });
+    }
+
+    await prisma.lich_trinh_ngays.delete({ where: { id: dayId } });
+
+    const [remainingDays, allStops] = await Promise.all([
+      prisma.lich_trinh_ngays.findMany({
+        where: { lich_trinh_id: tripId },
+        orderBy: { thu_tu_ngay: 'asc' },
+      }),
+      prisma.lich_trinh_chi_tiets.findMany({
+        where: { lich_trinh_ngay: { lich_trinh_id: tripId } },
+        select: { chi_phi_uoc_tinh: true },
+      }),
+    ]);
+
+    const startDate = new Date(trip.ngay_bat_dau);
+    let lastDate = startDate;
+    await Promise.all(
+      remainingDays.map((remDay, i) => {
+        const d = new Date(startDate);
+        d.setDate(startDate.getDate() + i);
+        if (i === remainingDays.length - 1) lastDate = d;
+        return prisma.lich_trinh_ngays.update({
+          where: { id: remDay.id },
+          data: { thu_tu_ngay: i + 1, ngay_tham_quan: d },
+        });
+      })
+    );
+
+    const newTotalCost = allStops.reduce((sum, s) => sum + Number(s.chi_phi_uoc_tinh || 0), 0);
+
+    await prisma.lich_trinhs.update({
+      where: { id: tripId },
+      data: {
+        ngay_ket_thuc: lastDate,
+        tong_chi_phi_uoc_tinh: newTotalCost,
+        phien_ban: { increment: 1 },
+      },
+    });
+
+    const fullUpdated = await loadFullTrip(tripId, userId);
+    res.json({
+      success: true,
+      message: 'Đã xóa ngày khỏi lịch trình',
+      data: serializeTrip(fullUpdated),
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc  Sắp xếp lại thứ tự các chặng trong 1 ngày của lịch trình đã lưu
+// @route PUT /api/trips/:id/days/:dayId/reorder
+export const reorderTripStops = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const tripId = BigInt(req.params.id);
+    const dayId = BigInt(req.params.dayId);
+    const { stop_ids } = req.body;
+
+    if (!Array.isArray(stop_ids) || stop_ids.length === 0) {
+      return res.status(400).json({ success: false, message: 'Danh sách thứ tự chặng không hợp lệ' });
+    }
+
+    const dayRecord = await prisma.lich_trinh_ngays.findFirst({
+      where: { id: dayId, lich_trinh_id: tripId, lich_trinh: tripAccessWhere(userId) },
+    });
+    if (!dayRecord) {
+      return res.status(404).json({ success: false, message: 'Không tìm thấy ngày lịch trình' });
+    }
+
+    await Promise.all([
+      ...stop_ids.map((sId, i) =>
+        prisma.lich_trinh_chi_tiets.updateMany({
+          where: { id: BigInt(sId), lich_trinh_ngay_id: dayId },
+          data: { thu_tu: i + 1 },
+        })
+      ),
+      prisma.lich_trinhs.update({
+        where: { id: tripId },
+        data: { phien_ban: { increment: 1 } },
+      }),
+    ]);
+
+    const fullUpdated = await loadFullTrip(tripId, userId);
+    res.json({
+      success: true,
+      message: 'Đã cập nhật thứ tự các chặng',
+      data: serializeTrip(fullUpdated),
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // @desc  Xóa 1 chặng khỏi ngày trong lịch trình đã lưu (giữ tối thiểu 1 chặng/ngày)
 // @route DELETE /api/trips/:id/stops/:stopId
 export const deleteTripStop = async (req, res) => {
@@ -664,7 +982,7 @@ export const deleteTripStop = async (req, res) => {
     const stop = await prisma.lich_trinh_chi_tiets.findFirst({
       where: {
         id: stopId,
-        lich_trinh_ngay: { lich_trinh_id: tripId, lich_trinh: { tai_khoan_id: BigInt(userId) } },
+        lich_trinh_ngay: { lich_trinh_id: tripId, lich_trinh: tripAccessWhere(userId) },
       },
       include: { lich_trinh_ngay: true },
     });
@@ -685,30 +1003,33 @@ export const deleteTripStop = async (req, res) => {
 
     await prisma.lich_trinh_chi_tiets.delete({ where: { id: stopId } });
 
-    const remaining = await prisma.lich_trinh_chi_tiets.findMany({
-      where: { lich_trinh_ngay_id: stop.lich_trinh_ngay_id },
-      orderBy: { thu_tu: 'asc' },
-    });
-    for (let i = 0; i < remaining.length; i++) {
-      await prisma.lich_trinh_chi_tiets.update({
-        where: { id: remaining[i].id },
-        data: { thu_tu: i + 1 },
-      });
-    }
+    const [remaining, allStops] = await Promise.all([
+      prisma.lich_trinh_chi_tiets.findMany({
+        where: { lich_trinh_ngay_id: stop.lich_trinh_ngay_id },
+        orderBy: { thu_tu: 'asc' },
+      }),
+      prisma.lich_trinh_chi_tiets.findMany({
+        where: { lich_trinh_ngay: { lich_trinh_id: tripId } },
+        select: { chi_phi_uoc_tinh: true },
+      }),
+    ]);
 
-    const allStops = await prisma.lich_trinh_chi_tiets.findMany({
-      where: { lich_trinh_ngay: { lich_trinh_id: tripId } },
-      select: { chi_phi_uoc_tinh: true },
-    });
     const newTotalCost = allStops.reduce((sum, s) => sum + Number(s.chi_phi_uoc_tinh || 0), 0);
-
-    await prisma.lich_trinhs.update({
-      where: { id: tripId },
-      data: {
-        tong_chi_phi_uoc_tinh: newTotalCost,
-        phien_ban: { increment: 1 },
-      },
-    });
+    await Promise.all([
+      ...remaining.map((rem, i) =>
+        prisma.lich_trinh_chi_tiets.update({
+          where: { id: rem.id },
+          data: { thu_tu: i + 1 },
+        })
+      ),
+      prisma.lich_trinhs.update({
+        where: { id: tripId },
+        data: {
+          tong_chi_phi_uoc_tinh: newTotalCost,
+          phien_ban: { increment: 1 },
+        },
+      }),
+    ]);
 
     const fullUpdated = await loadFullTrip(tripId, userId);
     res.json({
@@ -729,7 +1050,7 @@ export const deleteTrip = async (req, res) => {
     const tripId = BigInt(req.params.id);
 
     const existing = await prisma.lich_trinhs.findFirst({
-      where: { id: tripId, tai_khoan_id: BigInt(userId) },
+      where: { id: tripId, ...tripAccessWhere(userId) },
     });
 
     if (!existing) {

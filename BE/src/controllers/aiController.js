@@ -2,6 +2,7 @@ import prisma from '../config/db.js';
 import { generateItineraryWithGemini } from '../services/aiService.js';
 import { geocodeCityName, getWeatherForecast } from '../services/weatherService.js';
 import { fetchOsrmRoute } from '../services/mapService.js';
+import { createAndEmitNotification } from './notificationController.js';
 
 const fetchWeatherContextForProvinces = async (provinces, validDestinations) => {
   const provinceCoordsMap = new Map();
@@ -110,26 +111,68 @@ const enrichItineraryWithRealTravelTimes = async (
     }
   }
 
-  // Geocode các điểm AI đề xuất (ngoài CSDL) song song để tính OSRM thực tế
+  // Geocode các điểm AI đề xuất (ngoài CSDL) song song kèm ngữ cảnh địa chỉ/tỉnh để tránh lệch vị trí
   await Promise.allSettled(
     stopsToGeocode.map(async ({ chang, dayTitle }) => {
-      const geo = await geocodeCityName(chang.ten_dia_diem);
-      if (geo?.lat && geo?.lon) {
-        chang.vi_do = geo.lat;
-        chang.kinh_do = geo.lon;
-        return;
-      }
-      // Fallback theo tọa độ tỉnh xuất hiện trong tiêu đề ngày
+      let matchedProvName = '';
+      let fallbackCoords = null;
       for (const [provName, coords] of provinceCoordsMap.entries()) {
-        const cleanProv = provName.replace(/\s*\(.*?\)\s*/g, '').trim().toLowerCase();
-        if (dayTitle.toLowerCase().includes(cleanProv) && coords?.lat && coords?.lon) {
-          chang.vi_do = coords.lat;
-          chang.kinh_do = coords.lon;
+        const cleanProv = provName.replace(/\s*\(.*?\)\s*/g, '').trim();
+        if (
+          dayTitle.toLowerCase().includes(cleanProv.toLowerCase()) ||
+          (chang.dia_chi || '').toLowerCase().includes(cleanProv.toLowerCase())
+        ) {
+          matchedProvName = cleanProv;
+          fallbackCoords = coords;
+          break;
+        }
+      }
+
+      const queries = [
+        matchedProvName ? `${chang.ten_dia_diem}, ${matchedProvName}, Việt Nam` : '',
+        chang.dia_chi ? `${chang.ten_dia_diem}, ${chang.dia_chi}` : '',
+        `${chang.ten_dia_diem}, Việt Nam`,
+      ].filter(Boolean);
+
+      for (const q of queries) {
+        const geo = await geocodeCityName(q);
+        if (geo?.lat && geo?.lon) {
+          chang.vi_do = geo.lat;
+          chang.kinh_do = geo.lon;
           return;
+        }
+      }
+
+      // Fallback theo tọa độ tỉnh nếu không geocode được
+      if (fallbackCoords?.lat && fallbackCoords?.lon) {
+        chang.vi_do = fallbackCoords.lat;
+        chang.kinh_do = fallbackCoords.lon;
+      } else {
+        const firstProv = provinceCoordsMap.values().next().value;
+        if (firstProv?.lat && firstProv?.lon) {
+          chang.vi_do = firstProv.lat;
+          chang.kinh_do = firstProv.lon;
         }
       }
     })
   );
+
+  // Tránh các điểm trong cùng 1 ngày bị trùng khít tọa độ (khiến pin trên bản đồ đè lên nhau)
+  for (const day of aiResult.cac_ngay) {
+    const seenCoords = new Set();
+    (day.cac_chang || []).forEach((chang, idx) => {
+      if (!chang.vi_do || !chang.kinh_do) return;
+      let key = `${Number(chang.vi_do).toFixed(4)},${Number(chang.kinh_do).toFixed(4)}`;
+      if (seenCoords.has(key)) {
+        const angle = (idx * 137.5 * Math.PI) / 180;
+        const delta = 0.008 * ((idx % 4) + 1);
+        chang.vi_do = Number((Number(chang.vi_do) + Math.sin(angle) * delta).toFixed(6));
+        chang.kinh_do = Number((Number(chang.kinh_do) + Math.cos(angle) * delta).toFixed(6));
+        key = `${chang.vi_do.toFixed(4)},${chang.kinh_do.toFixed(4)}`;
+      }
+      seenCoords.add(key);
+    });
+  }
 
   // Chuẩn bị tọa độ OSRM cho tất cả các ngày và gọi song song để tối ưu tốc độ
   const dayValidStopsList = aiResult.cac_ngay.map((d) =>
@@ -165,12 +208,31 @@ const enrichItineraryWithRealTravelTimes = async (
     )
   );
 
+  // Lấy hình học đường bộ thực tế cho đúng các điểm trong ngày (tránh vẽ đường chim bay cắt qua biển/sông)
+  const dayRoadRoutes = await Promise.all(
+    aiResult.cac_ngay.map((_, dIdx) => {
+      const validStops = dayValidStopsList[dIdx];
+      const { hasOriginStart, hasInterDayStart } = dayOsrmMeta[dIdx];
+      if (!hasOriginStart && !hasInterDayStart) {
+        return Promise.resolve(dayOsrmRoutes[dIdx]);
+      }
+      if (validStops.length < 2) {
+        return Promise.resolve({ geometry: null });
+      }
+      return fetchOsrmRoute(validStops.map((s) => ({ vi_do: s.vi_do, kinh_do: s.kinh_do })));
+    })
+  );
+
   for (let dIdx = 0; dIdx < aiResult.cac_ngay.length; dIdx++) {
     const day = aiResult.cac_ngay[dIdx];
     const changs = day.cac_chang || [];
     const validStops = dayValidStopsList[dIdx];
     const { hasOriginStart, hasInterDayStart } = dayOsrmMeta[dIdx];
     const legs = dayOsrmRoutes[dIdx]?.legs || [];
+    const roadCoords = dayRoadRoutes[dIdx]?.geometry?.coordinates;
+    day.route_coords = Array.isArray(roadCoords)
+      ? roadCoords.map(([lng, lat]) => [lat, lng])
+      : null;
 
     // Gán khoảng cách & thời gian di chuyển cho từng chặng có tọa độ
     let legCursor = 0;
@@ -200,20 +262,29 @@ const enrichItineraryWithRealTravelTimes = async (
       const travelMin = Number(chang.thoi_gian_di_chuyen_phut || 0);
       const parsed = parseTimeRangeMinutes(chang.thoi_gian);
 
+      const stopName = `${chang.ten_dia_diem || ''} ${chang.hoat_dong || ''}`.toLowerCase();
+      const isCheckInOut = /(nhận phòng|trả phòng|check-in|check-out|check in|check out|gửi hành lý)/.test(stopName);
+      const isMealOrCafe = /(ăn sáng|ăn trưa|ăn tối|ẩm thực|nhà hàng|quán |bún |phở |mì |cơm |hải sản|cà phê|coffee|cafe|trà )/.test(stopName);
+
+      let defaultDuration = isCheckInOut ? 45 : isMealOrCafe ? 60 : 90;
       let startMin = parsed?.startMin;
-      let durationMin = parsed?.durationMin || 120;
+      let durationMin = parsed?.durationMin || defaultDuration;
+      if (isCheckInOut) durationMin = Math.min(durationMin, 60);
+      else if (isMealOrCafe) durationMin = Math.min(durationMin, 75);
+      else durationMin = Math.min(durationMin, 120);
 
       if (i === 0) {
         if (isFirstDay && arrivalMin !== null) {
           const earliestArrivalStart = arrivalMin + Math.max(15, travelMin);
           startMin = startMin != null ? Math.max(startMin, earliestArrivalStart) : earliestArrivalStart;
         } else if (startMin === undefined || startMin === null) {
-          startMin = travelMin > 30 ? 7 * 60 + 30 + travelMin : 8 * 60 + 30;
+          startMin = travelMin > 30 ? 7 * 60 + 30 + travelMin : 8 * 60;
         } else if (travelMin > 30) {
           startMin = Math.max(startMin, 7 * 60 + 30 + travelMin);
         }
       } else {
-        const minValidStart = prevEndMin !== null ? prevEndMin + travelMin + 10 : 12 * 60;
+        const bufferMin = travelMin < 5 ? 5 : 0;
+        const minValidStart = prevEndMin !== null ? prevEndMin + travelMin + bufferMin : 12 * 60;
         if (startMin === undefined || startMin === null) {
           startMin = minValidStart;
         } else {
@@ -360,9 +431,12 @@ export const generateItinerary = async (req, res) => {
       phuong_tien,
       doi_tuong,
       luu_tru,
+      che_do_an,
+      khung_gio_uu_tien,
       diem_xuat_phat,
       gio_den_ngay_dau,
       gio_ve_ngay_cuoi,
+      ghi_chu_nang_cao,
     } = req.body;
 
     const rawProvinceIds =
@@ -485,9 +559,12 @@ export const generateItinerary = async (req, res) => {
           phuong_tien,
           doi_tuong,
           luu_tru,
+          che_do_an,
+          khung_gio_uu_tien,
           diem_xuat_phat,
           gio_den_ngay_dau,
           gio_ve_ngay_cuoi,
+          ghi_chu_nang_cao,
         },
         validDestinations,
         weatherForecasts,
@@ -530,9 +607,12 @@ export const generateItinerary = async (req, res) => {
           phuong_tien: phuong_tien || '',
           doi_tuong: doi_tuong || '',
           luu_tru: luu_tru || '',
+          che_do_an: che_do_an || '',
+          khung_gio_uu_tien: khung_gio_uu_tien || '',
           diem_xuat_phat: diem_xuat_phat || '',
           gio_den_ngay_dau: gio_den_ngay_dau || '',
           gio_ve_ngay_cuoi: gio_ve_ngay_cuoi || '',
+          ghi_chu_nang_cao: ghi_chu_nang_cao || '',
         },
         noi_dung_ket_qua: aiResult,
         trang_thai: 'hop_le',
@@ -1124,6 +1204,16 @@ export const saveDraftToItinerary = async (req, res) => {
       maxWait: 15000,
       timeout: 45000,
     });
+
+    try {
+      await createAndEmitNotification(req.app.get('io'), {
+        tai_khoan_id: userId,
+        tieu_de: 'Đã lưu lịch trình AI mới',
+        noi_dung: `Lịch trình "${newTrip.ten_lich_trinh}" do TripMate AI gợi ý đã được lưu vào tài khoản của bạn.`,
+        loai_thong_bao: 'lich_trinh',
+        du_lieu: { lien_ket: `/trips/${newTrip.id.toString()}` },
+      });
+    } catch (_) {}
 
     res.status(201).json({
       success: true,

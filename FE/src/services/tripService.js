@@ -22,8 +22,20 @@ export const tripService = {
   },
 
   // Cập nhật thông tin ngày & chặng chi tiết trong lịch trình đã lưu
+  addTripDay: async (tripId) => {
+    return await api.post(`/trips/${tripId}/days`);
+  },
+  deleteTripDay: async (tripId, dayId) => {
+    return await api.delete(`/trips/${tripId}/days/${dayId}`);
+  },
+  reorderTripStops: async (tripId, dayId, stopIds) => {
+    return await api.put(`/trips/${tripId}/days/${dayId}/reorder`, { stop_ids: stopIds });
+  },
   updateTripDay: async (tripId, dayId, data) => {
     return await api.put(`/trips/${tripId}/days/${dayId}`, data);
+  },
+  addTripStop: async (tripId, dayId, data) => {
+    return await api.post(`/trips/${tripId}/days/${dayId}/stops`, data);
   },
   updateTripStop: async (tripId, stopId, data) => {
     return await api.put(`/trips/${tripId}/stops/${stopId}`, data);

@@ -210,8 +210,73 @@ async function main() {
   });
   console.log('✅ Đã tạo Tài khoản mẫu (Admin, Customer, Locked user)');
 
-  // 4. Địa điểm du lịch thực tế (>= 15 địa điểm)
+  // 4. Địa điểm du lịch thực tế (đồng bộ hình ảnh & dữ liệu trực quan từ Stitch)
   const destinationsData = [
+    {
+      tinh: 'Quảng Ninh (Hạ Long)',
+      ten_dia_diem: 'Vịnh Hạ Long & Bái Tử Long',
+      mo_ta_ngan: 'Di sản thiên nhiên thế giới với hàng nghìn đảo đá vôi kỳ vĩ trên làn nước ngọc bích.',
+      mo_ta_chi_tiet: 'Vịnh Hạ Long là điểm đến biểu tượng của du lịch Việt Nam với hang Sửng Sốt, đảo Ti Tốp, làng chài Cửa Vạn và trải nghiệm du thuyền ngủ đêm giữa vịnh.',
+      dia_chi: 'TP. Hạ Long, Tỉnh Quảng Ninh',
+      vi_do: 20.9101,
+      kinh_do: 107.1839,
+      gia_tham_quan: 290000,
+      anh_dai_dien: '/stitch-assets/683b8.png',
+      noi_bat: true,
+      cats: ['Bãi biển & Vịnh', 'Thắng cảnh thiên nhiên'],
+    },
+    {
+      tinh: 'Kiên Giang (Phú Quốc)',
+      ten_dia_diem: 'Bãi Sao & Quần đảo An Thới',
+      mo_ta_ngan: 'Thiên đường đảo ngọc với bờ cát trắng mịn như kem, lặn ngắm san hô và cáp treo vượt biển.',
+      mo_ta_chi_tiet: 'Bãi Sao nổi tiếng với làn nước trong xanh màu ngọc bích, sóng êm dịu quanh năm, kết hợp tour 4 đảo An Thới và Hòn Thơm tuyệt đẹp.',
+      dia_chi: 'Phường An Thới, TP. Phú Quốc, Tỉnh Kiên Giang',
+      vi_do: 10.0564,
+      kinh_do: 104.0365,
+      gia_tham_quan: 0,
+      anh_dai_dien: '/stitch-assets/b3b57.png',
+      noi_bat: true,
+      cats: ['Bãi biển & Vịnh', 'Điểm check-in sống ảo'],
+    },
+    {
+      tinh: 'Lào Cai (Sa Pa)',
+      ten_dia_diem: 'Thung lũng Mường Hoa',
+      mo_ta_ngan: 'Biển ruộng bậc thang kỳ vĩ, nét văn hóa bản địa nguyên sơ và cung đường săn mây Sa Pa.',
+      mo_ta_chi_tiet: 'Thung lũng Mường Hoa nối liền các bản Lao Chải, Tả Van với những thửa ruộng bậc thang uốn lượn bên suối Hoa và bãi đá cổ nghìn năm.',
+      dia_chi: 'Xã Mường Hoa, Thị xã Sa Pa, Tỉnh Lào Cai',
+      vi_do: 22.3075,
+      kinh_do: 103.8842,
+      gia_tham_quan: 150000,
+      anh_dai_dien: '/stitch-assets/b2714.png',
+      noi_bat: true,
+      cats: ['Thắng cảnh thiên nhiên', 'Rừng & Vườn quốc gia'],
+    },
+    {
+      tinh: 'Lâm Đồng (Đà Lạt)',
+      ten_dia_diem: 'Quảng trường Lâm Viên & Hồ Tuyền Lâm',
+      mo_ta_ngan: 'Biểu tượng nụ hoa Atiso bên hồ Xuân Hương cùng không gian rừng thông Đà Lạt mộng mơ.',
+      mo_ta_chi_tiet: 'Điểm check-in nổi tiếng bậc nhất Đà Lạt với khối kiến trúc hoa dã quỳ, nụ hoa Atiso và không khí se lạnh đặc trưng quanh năm.',
+      dia_chi: 'Đường Trần Quốc Toản, P. 1, TP. Đà Lạt, Tỉnh Lâm Đồng',
+      vi_do: 11.9404,
+      kinh_do: 108.4446,
+      gia_tham_quan: 0,
+      anh_dai_dien: '/stitch-assets/963d7.png',
+      noi_bat: true,
+      cats: ['Điểm check-in sống ảo', 'Thắng cảnh thiên nhiên'],
+    },
+    {
+      tinh: 'Cần Thơ',
+      ten_dia_diem: 'Chợ Nổi Cái Răng',
+      mo_ta_ngan: 'Nét văn hóa sông nước miền Tây độc đáo với ghe thuyền tấp nập từ sáng sớm.',
+      mo_ta_chi_tiet: 'Chợ nổi Cái Răng họp từ 5h sáng trên sông Cần Thơ, nổi tiếng với cảnh mua bán nông sản trên ghe, thưởng thức hủ tiếu và cà phê bồng bềnh.',
+      dia_chi: 'Quận Cái Răng, TP. Cần Thơ',
+      vi_do: 10.0028,
+      kinh_do: 105.7469,
+      gia_tham_quan: 150000,
+      anh_dai_dien: '/stitch-assets/25470.png',
+      noi_bat: false,
+      cats: ['Chợ truyền thống', 'Trải nghiệm ẩm thực'],
+    },
     {
       tinh: 'Đà Nẵng',
       ten_dia_diem: 'Cầu Rồng Đà Nẵng',
@@ -221,7 +286,7 @@ async function main() {
       vi_do: 16.0610,
       kinh_do: 108.2272,
       gia_tham_quan: 0,
-      anh_dai_dien: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=800',
+      anh_dai_dien: '/stitch-assets/63113.png',
       noi_bat: true,
       cats: ['Kiến trúc & Cầu biểu tượng'],
     },
@@ -234,7 +299,7 @@ async function main() {
       vi_do: 15.9988,
       kinh_do: 107.9961,
       gia_tham_quan: 900000,
-      anh_dai_dien: 'https://images.unsplash.com/photo-1583417319070-4a69db38a482?w=800',
+      anh_dai_dien: '/stitch-assets/fb412.png',
       noi_bat: true,
       cats: ['Công viên giải trí', 'Điểm check-in sống ảo'],
     },
@@ -247,7 +312,7 @@ async function main() {
       vi_do: 16.1042,
       kinh_do: 108.2778,
       gia_tham_quan: 0,
-      anh_dai_dien: 'https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?w=800',
+      anh_dai_dien: '/stitch-assets/0d7fe.png',
       noi_bat: true,
       cats: ['Rừng & Vườn quốc gia', 'Thắng cảnh thiên nhiên'],
     },
@@ -260,7 +325,7 @@ async function main() {
       vi_do: 16.0044,
       kinh_do: 108.2632,
       gia_tham_quan: 40000,
-      anh_dai_dien: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?w=800',
+      anh_dai_dien: '/stitch-assets/40a7e.png',
       noi_bat: true,
       cats: ['Di tích lịch sử', 'Thắng cảnh thiên nhiên'],
     },
@@ -273,7 +338,7 @@ async function main() {
       vi_do: 16.0601,
       kinh_do: 108.2464,
       gia_tham_quan: 0,
-      anh_dai_dien: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800',
+      anh_dai_dien: '/stitch-assets/bd39b.png',
       noi_bat: true,
       cats: ['Bãi biển & Vịnh'],
     },
@@ -286,7 +351,7 @@ async function main() {
       vi_do: 16.0694,
       kinh_do: 108.2163,
       gia_tham_quan: 0,
-      anh_dai_dien: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800',
+      anh_dai_dien: '/stitch-assets/ba432.png',
       noi_bat: false,
       cats: ['Chợ truyền thống', 'Trải nghiệm ẩm thực'],
     },
@@ -299,7 +364,7 @@ async function main() {
       vi_do: 16.0608,
       kinh_do: 108.2229,
       gia_tham_quan: 60000,
-      anh_dai_dien: 'https://images.unsplash.com/photo-1565008447742-97f6f38c985c?w=800',
+      anh_dai_dien: '/stitch-assets/1a157.png',
       noi_bat: false,
       cats: ['Di tích lịch sử'],
     },
@@ -312,7 +377,7 @@ async function main() {
       vi_do: 15.8794,
       kinh_do: 108.3350,
       gia_tham_quan: 120000,
-      anh_dai_dien: 'https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=800',
+      anh_dai_dien: '/stitch-assets/0195d.png',
       noi_bat: true,
       cats: ['Phố cổ & Đi bộ', 'Di tích lịch sử'],
     },
@@ -325,7 +390,7 @@ async function main() {
       vi_do: 15.8672,
       kinh_do: 108.3694,
       gia_tham_quan: 150000,
-      anh_dai_dien: 'https://images.unsplash.com/photo-1528127269322-539801943592?w=800',
+      anh_dai_dien: '/stitch-assets/f2e4c.png',
       noi_bat: false,
       cats: ['Thắng cảnh thiên nhiên', 'Điểm check-in sống ảo'],
     },
@@ -338,7 +403,7 @@ async function main() {
       vi_do: 16.4697,
       kinh_do: 107.5786,
       gia_tham_quan: 200000,
-      anh_dai_dien: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=800',
+      anh_dai_dien: '/stitch-assets/1a157.png',
       noi_bat: true,
       cats: ['Di tích lịch sử'],
     },
@@ -351,7 +416,7 @@ async function main() {
       vi_do: 16.4528,
       kinh_do: 107.5450,
       gia_tham_quan: 0,
-      anh_dai_dien: 'https://images.unsplash.com/photo-1548013146-72479768bada?w=800',
+      anh_dai_dien: '/stitch-assets/22ecc.png',
       noi_bat: false,
       cats: ['Di tích lịch sử', 'Thắng cảnh thiên nhiên'],
     },
@@ -364,12 +429,13 @@ async function main() {
       vi_do: 16.1950,
       kinh_do: 108.1322,
       gia_tham_quan: 0,
-      anh_dai_dien: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=800',
+      anh_dai_dien: '/stitch-assets/f7007.png',
       noi_bat: true,
       cats: ['Thắng cảnh thiên nhiên', 'Điểm check-in sống ảo'],
     },
   ];
 
+  const createdDests = [];
   for (const item of destinationsData) {
     const pId = provinces[item.tinh];
     if (!pId) continue;
@@ -393,9 +459,14 @@ async function main() {
           trang_thai: 'hien_thi',
         },
       });
+    } else {
+      dest = await prisma.dia_diems.update({
+        where: { id: dest.id },
+        data: { anh_dai_dien: item.anh_dai_dien, noi_bat: item.noi_bat },
+      });
     }
+    createdDests.push(dest);
 
-    // Bảng nối danh mục
     for (const catName of item.cats) {
       const cId = categories[catName];
       if (cId) {
@@ -408,23 +479,63 @@ async function main() {
       }
     }
   }
-  console.log('✅ Đã tạo Địa điểm du lịch thực tế:', destinationsData.length);
+  console.log('✅ Đã tạo/cập nhật Địa điểm du lịch Stitch:', createdDests.length);
 
-  // 5. Cẩm nang mẫu
-  const guideTitle = 'Kinh nghiệm du lịch Đà Nẵng - Hội An 4 ngày 3 đêm tự túc';
-  let guide = await prisma.cam_nangs.findFirst({ where: { tieu_de: guideTitle } });
-  if (!guide) {
-    guide = await prisma.cam_nangs.create({
-      data: {
-        tac_gia_id: user1.id,
-        tieu_de: guideTitle,
-        mo_ta_ngan: 'Lịch trình chi tiết khám phá trọn vẹn Cầu Rồng, Bà Nà Hills, Sơn Trà và Phố Cổ Hội An với chi phí cực kỳ hợp lý.',
-        noi_dung: 'Đà Nẵng là điểm đến lý tưởng cho mọi tín đồ du lịch. Ngày 1: Nhận phòng khách sạn, tắm biển Mỹ Khê và thưởng thức hải sản. Ngày 2: Chinh phục đỉnh Bà Nà Hills và check-in Cầu Vàng. Ngày 3: Bán đảo Sơn Trà, sau đó ghé Hội An thả đèn hoa đăng. Ngày 4: Mua quà chợ Cồn và bay về!',
-        anh_dai_dien: 'https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?w=800',
+  // Yêu thích mẫu cho tài khoản customer (để UI_15 hiển thị trực quan)
+  for (const dest of createdDests.slice(0, 4)) {
+    await prisma.dia_diem_yeu_thichs.upsert({
+      where: {
+        tai_khoan_id_dia_diem_id: {
+          tai_khoan_id: user1.id,
+          dia_diem_id: dest.id,
+        },
+      },
+      update: {},
+      create: {
+        tai_khoan_id: user1.id,
+        dia_diem_id: dest.id,
       },
     });
   }
-  console.log('✅ Đã tạo Cẩm nang du lịch mẫu:', guide.tieu_de);
+
+  // 5. Cẩm nang mẫu (Stitch)
+  const guidesData = [
+    {
+      tac_gia_id: user1.id,
+      tieu_de: 'Cẩm nang du lịch Đà Nẵng - Hội An tự túc từ A-Z 4N3Đ',
+      mo_ta_ngan: 'Lộ trình chi tiết từng quán ngon, điểm ngắm hoàng hôn đỉnh chóp tại bán đảo Sơn Trà và Phố cổ Hội An.',
+      noi_dung: 'Tổng hợp trọn vẹn lịch trình 4 ngày 3 đêm tự túc: Ngày 1 check-in biển Mỹ Khê, tối ngắm Cầu Rồng. Ngày 2 chinh phục Bà Nà Hills & Cầu Vàng. Ngày 3 bán đảo Sơn Trà - Chùa Linh Ứng, chiều thả đèn hoa đăng phố cổ Hội An. Ngày 4 mua đặc sản Chợ Cồn.',
+      anh_dai_dien: '/stitch-assets/40a7e.png',
+    },
+    {
+      tac_gia_id: user2.id,
+      tieu_de: 'Bí kíp săn mây Fansipan và trekking bản Tả Van 3N2Đ',
+      mo_ta_ngan: 'Check-in những homestay view ruộng bậc thang thơ mộng và mẹo tránh lạnh mùa sương mù Sa Pa.',
+      noi_dung: 'Thung lũng Mường Hoa đẹp nhất vào mùa lúa chín và mùa nước đổ. Nên đi cáp treo Fansipan buổi sáng sớm để săn biển mây và dành buổi chiều dạo bản Tả Van, thưởng thức lẩu cá hồi.',
+      anh_dai_dien: '/stitch-assets/28b29.png',
+    },
+    {
+      tac_gia_id: user1.id,
+      tieu_de: 'Trọn bộ kinh nghiệm ăn chơi đảo Ngọc Phú Quốc 5N4Đ',
+      mo_ta_ngan: 'Lặn ngắm san hô Hòn Gầm Ghì, tắm biển Bãi Sao và ăn hải sản tươi ngon giá bản địa.',
+      noi_dung: 'Thời điểm đẹp nhất khám phá Phú Quốc là từ tháng 11 đến tháng 4. Đừng bỏ lỡ Bãi Sao cát trắng mịn, cáp treo Hòn Thơm và ngắm hoàng hôn tuyệt đẹp bên bờ biển.',
+      anh_dai_dien: '/stitch-assets/22ecc.png',
+    },
+  ];
+
+  let guide = null;
+  for (const g of guidesData) {
+    const existing = await prisma.cam_nangs.findFirst({ where: { tieu_de: g.tieu_de } });
+    if (!existing) {
+      guide = await prisma.cam_nangs.create({ data: g });
+    } else {
+      guide = await prisma.cam_nangs.update({
+        where: { id: existing.id },
+        data: { anh_dai_dien: g.anh_dai_dien },
+      });
+    }
+  }
+  console.log('✅ Đã tạo Cẩm nang du lịch mẫu:', guidesData.length);
 
   // 6. Nhóm trò chuyện mẫu
   let group = await prisma.nhom_tro_chuyens.findFirst({

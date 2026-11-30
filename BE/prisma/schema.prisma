@@ -105,6 +105,8 @@ model dia_diems {
   kinh_do        Decimal?  @db.Decimal(10, 7)
   gia_tham_quan  Decimal?  @db.Decimal(15, 2)
   anh_dai_dien   String?   @db.VarChar(500)
+  thoi_diem_ly_tuong  String?  @db.VarChar(100)
+  trai_nghiem_noi_bat Json?
   noi_bat        Boolean   @default(false)
   diem_danh_gia_tb Decimal? @default(0) @db.Decimal(3, 2)
   trang_thai     String    @default("hien_thi") @db.VarChar(20) // hien_thi, da_xoa (Xóa mềm)
@@ -146,6 +148,7 @@ model dia_diem_hinh_anhs {
   id          BigInt   @id @default(autoincrement())
   dia_diem_id BigInt
   duong_dan   String   @db.VarChar(500)
+  mo_ta       String?  @db.VarChar(255)
   thu_tu      Int      @default(0)
 
   dia_diem dia_diems @relation(fields: [dia_diem_id], references: [id], onDelete: Cascade)
@@ -191,8 +194,10 @@ model lich_trinhs {
 
   tai_khoan    tai_khoans       @relation(fields: [tai_khoan_id], references: [id], onDelete: Cascade)
   tinh_thanh   tinh_thanh_phos  @relation(fields: [tinh_thanh_id], references: [id], onDelete: Restrict)
-  ngays        lich_trinh_ngays[]
-  ban_nhap_ais ban_nhap_ais[]
+  ngays            lich_trinh_ngays[]
+  ban_nhap_ais     ban_nhap_ais[]
+  nhom_tro_chuyens nhom_tro_chuyens[]
+  cam_nangs        cam_nangs[]
 
   @@index([tai_khoan_id, created_at(sort: Desc)], map: "idx_lich_trinhs_tai_khoan_created")
   @@index([tinh_thanh_id], map: "idx_lich_trinhs_tinh_thanh_id")
@@ -264,21 +269,24 @@ model ban_nhap_ais {
 // 13. cam_nangs: Cẩm nang du lịch do Khách hàng chia sẻ
 // -------------------------------------------------------
 model cam_nangs {
-  id           BigInt   @id @default(autoincrement())
-  tac_gia_id   BigInt
-  tieu_de      String   @db.VarChar(255)
-  mo_ta_ngan   String?  @db.Text
-  noi_dung     String   @db.Text
-  anh_dai_dien String?  @db.VarChar(500)
-  ngay_dang    DateTime @default(now())
+  id            BigInt   @id @default(autoincrement())
+  tac_gia_id    BigInt
+  lich_trinh_id BigInt?
+  tieu_de       String   @db.VarChar(255)
+  mo_ta_ngan    String?  @db.Text
+  noi_dung      String   @db.Text
+  anh_dai_dien  String?  @db.VarChar(500)
+  ngay_dang     DateTime @default(now())
 
   tac_gia               tai_khoans              @relation(fields: [tac_gia_id], references: [id], onDelete: Cascade)
+  lich_trinh            lich_trinhs?            @relation(fields: [lich_trinh_id], references: [id], onDelete: SetNull)
   cam_nang_anh_lien_kets cam_nang_anh_lien_kets[]
   chia_se_cam_nangs     chia_se_cam_nangs[]
   binh_luan_cam_nangs   binh_luan_cam_nangs[]
   danh_gias             danh_gias[]
 
   @@index([tac_gia_id], map: "idx_cam_nangs_tac_gia_id")
+  @@index([lich_trinh_id], map: "idx_cam_nangs_lich_trinh_id")
   @@index([ngay_dang(sort: Desc)], map: "idx_cam_nangs_ngay_dang")
 }
 
@@ -350,6 +358,7 @@ model danh_gias {
   cam_nang_id  BigInt?
   so_sao       Int       // 1 đến 5 sao
   noi_dung     String?   @db.Text
+  hinh_anhs    Json?     // Danh sách URL hình ảnh đính kèm (tối đa 5 ảnh)
   created_at   DateTime  @default(now())
   updated_at   DateTime? @updatedAt
 
@@ -367,10 +376,12 @@ model danh_gias {
 // 19. nhom_tro_chuyens: Phòng chat nhóm du lịch
 // -------------------------------------------------------
 model nhom_tro_chuyens {
-  id         BigInt   @id @default(autoincrement())
-  ten_nhom   String?  @db.VarChar(255)
-  created_at DateTime @default(now())
+  id            BigInt   @id @default(autoincrement())
+  ten_nhom      String?  @db.VarChar(255)
+  lich_trinh_id BigInt?
+  created_at    DateTime @default(now())
 
+  lich_trinh  lich_trinhs?       @relation(fields: [lich_trinh_id], references: [id], onDelete: SetNull)
   thanh_viens thanh_vien_nhoms[]
   tin_nhans   tin_nhans[]
 }
@@ -381,6 +392,7 @@ model nhom_tro_chuyens {
 model thanh_vien_nhoms {
   nhom_id       BigInt
   tai_khoan_id  BigInt
+  trang_thai    String   @default("da_tham_gia") @db.VarChar(20) // 'da_tham_gia' | 'cho_xac_nhan'
   ngay_tham_gia DateTime @default(now())
 
   nhom      nhom_tro_chuyens @relation(fields: [nhom_id], references: [id], onDelete: Cascade)
@@ -394,11 +406,13 @@ model thanh_vien_nhoms {
 // 21. tin_nhans: Tin nhắn trong nhóm chat
 // -------------------------------------------------------
 model tin_nhans {
-  id           BigInt   @id @default(autoincrement())
-  nhom_id      BigInt
-  nguoi_gui_id BigInt
-  noi_dung     String   @db.Text
-  created_at   DateTime @default(now())
+  id            BigInt   @id @default(autoincrement())
+  nhom_id       BigInt
+  nguoi_gui_id  BigInt
+  noi_dung      String   @db.Text
+  loai_tin_nhan String   @default("van_ban") @db.VarChar(20) // 'van_ban' | 'hinh_anh' | 'lich_trinh' | 'dia_diem'
+  tep_dinh_kem  Json?
+  created_at    DateTime @default(now())
 
   nhom      nhom_tro_chuyens @relation(fields: [nhom_id], references: [id], onDelete: Cascade)
   nguoi_gui tai_khoans       @relation(fields: [nguoi_gui_id], references: [id], onDelete: Cascade)
@@ -416,7 +430,8 @@ model thong_baos {
   tieu_de       String    @db.VarChar(255)
   noi_dung      String    @db.Text
   loai_thong_bao String?  @db.VarChar(50)
-  da_doc        Boolean   @default(false)
+  du_lieu        Json?
+  da_doc         Boolean  @default(false)
   created_at    DateTime  @default(now())
   read_at       DateTime?
 

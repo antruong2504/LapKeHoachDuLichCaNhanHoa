@@ -192,10 +192,10 @@ export const generateItineraryWithGemini = async ({
       : '';
 
   const dbRule = !hasDbPlaces
-    ? '1. Đề xuất các địa danh, điểm tham quan, quán ăn nổi tiếng có thật tại các tỉnh/thành người dùng chọn (đặt dia_diem_id là chuỗi rỗng "").'
+    ? '1. Đề xuất phong phú các địa danh, điểm tham quan, quán ăn đặc sản, quán cà phê và điểm vui chơi nổi tiếng có thật tại các tỉnh/thành người dùng chọn (đặt dia_diem_id là chuỗi rỗng "").'
     : isHybrid
-    ? `1. Với các tỉnh có dữ liệu trong DANH SÁCH ĐỊA ĐIỂM HỢP LỆ (${[...provincesWithDb].join(', ')}), CHỈ ĐƯỢC PHÉP chọn từ danh sách đó và giữ nguyên chính xác id và ten. Riêng với các tỉnh chưa có địa điểm mẫu trong hệ thống (${provincesWithoutDb.join(', ')}), được phép đề xuất địa danh nổi tiếng có thật tại tỉnh đó và đặt dia_diem_id là "".`
-    : '1. CHỈ SỬ DỤNG các địa điểm có trong DANH SÁCH ĐỊA ĐIỂM HỢP LỆ được cung cấp, giữ nguyên chính xác id và ten.';
+    ? `1. Với các tỉnh có dữ liệu trong DANH SÁCH ĐỊA ĐIỂM HỢP LỆ (${[...provincesWithDb].join(', ')}), ưu tiên đưa các địa điểm đó vào lịch trình (giữ nguyên chính xác id và ten). Đồng thời KHÔNG GIỚI HẠN chỉ trong danh sách đó: được phép bổ sung thêm các quán ăn đặc sản, quán cà phê, chợ đêm và điểm check-in nổi tiếng có thật tại địa phương (đặt dia_diem_id là "") để lịch trình phong phú. Với các tỉnh chưa có địa điểm mẫu (${provincesWithoutDb.join(', ')}), đề xuất đầy đủ địa danh có thật và đặt dia_diem_id là "".`
+    : '1. Ưu tiên đưa các địa điểm trong DANH SÁCH ĐỊA ĐIỂM HỢP LỆ vào lịch trình (giữ nguyên chính xác id và ten). Đồng thời KHÔNG GIỚI HẠN chỉ trong danh sách đó: hãy tự do bổ sung thêm các quán ăn ngon bản địa, quán cà phê, chợ đêm và điểm tham quan/check-in nổi tiếng có thật tại địa phương (đặt dia_diem_id là "") để lịch trình mỗi ngày thật đầy đủ và hấp dẫn.';
 
   const systemInstruction = [
     'Bạn là chuyên gia lập kế hoạch du lịch cá nhân hóa cho ứng dụng TripMate tại Việt Nam.',
@@ -206,9 +206,15 @@ export const generateItineraryWithGemini = async ({
     '2. Sắp xếp các điểm đến gần nhau về tọa độ (vi_do, kinh_do) trong cùng một ngày để tối ưu quãng đường di chuyển.',
     '3. Tính toán khung giờ thoi_gian ("HH:MM - HH:MM") sát với thời gian di chuyển thực tế giữa các điểm và giữa các tỉnh (tính cả thời gian nghỉ trưa/tối), không xếp các chặng chồng chéo hoặc quá gấp.',
     '4. Hạn chế lặp lại địa điểm giữa các ngày nếu danh sách địa điểm đủ phong phú.',
-    '5. Số lượng chặng mỗi ngày KHÔNG cố định ở mức 3 chặng: hãy linh hoạt sắp xếp từ 2 đến 6 chặng/ngày tùy theo nhịp độ (thư giãn: 2-3 chặng, cân bằng: 3-4 chặng, dày đặc: 4-6 chặng), quãng đường di chuyển và đặc thù ngày đi/về.',
-    '6. Khung giờ bắt đầu và kết thúc mỗi ngày hoàn toàn linh hoạt theo thực tế trải nghiệm (có thể bắt đầu sớm 06:00-07:30 để ngắm bình minh/chợ sáng, hoặc muộn 09:00-09:30 nếu thư giãn; buổi tối có thể kéo dài đến 21:30-22:30 cho chợ đêm/phố đi bộ, không gò bó cố định 08:00 - 20:00).',
-    '7. Ước tính chi phí thực tế (vé tham quan + ăn uống + di chuyển) cho cả nhóm và đối chiếu ngân sách.',
+    '5. Mỗi ngày (trừ ngày đầu đến muộn hoặc ngày cuối về sớm) BẮT BUỘC có từ 4 đến 6 chặng hoạt động rõ ràng, xen kẽ tự nhiên giữa tham quan và ăn uống/nghỉ ngơi: Chèn các chặng quán ăn/nhà hàng/cà phê vào giữa các khoảng tham quan (gợi ý: Ăn sáng/cà phê -> Tham quan sáng -> Ăn trưa quán đặc sản -> Tham quan/Check-in chiều -> Ăn tối -> Chợ đêm/Dạo phố). Ưu tiên các quán ăn, cà phê có sẵn trong DANH SÁCH ĐỊA ĐIỂM HỢP LỆ nếu có; nếu thiếu thì tự đề xuất quán ăn đặc sản có thật gần điểm tham quan liền trước.',
+    '6. Mỗi chặng phải ghi rõ ten_dia_diem cụ thể, dia_chi rõ ràng (kèm quận/huyện, tỉnh/thành), và hoat_dong mô tả chi tiết, sinh động những trải nghiệm nên làm (hoặc món đặc sản nên thử nếu là quán ăn).',
+    '7. Khung giờ bắt đầu và kết thúc mỗi ngày hoàn toàn linh hoạt theo thực tế trải nghiệm (có thể bắt đầu sớm 06:00-07:30 để ngắm bình minh/chợ sáng, hoặc muộn 09:00-09:30 nếu thư giãn; buổi tối có thể kéo dài đến 21:30-22:30 cho chợ đêm/phố đi bộ, không gò bó cố định 08:00 - 20:00).',
+    totalDays >= 2
+      ? provinceList.length > 1
+        ? '8. Với chuyến đi nhiều tỉnh/thành: ở MỖI tỉnh lưu trú qua đêm đều phải có mốc nhận và trả phòng rõ ràng — Ngày đầu check-in tại tỉnh đầu tiên (~13:30-14:30 hoặc sau giờ đến); khi chuyển sang tỉnh tiếp theo phải có chặng "Trả phòng (Check-out)" tại tỉnh cũ trước khi di chuyển liên tỉnh và chặng "Nhận phòng (Check-in) & Nghỉ ngơi" tại tỉnh mới; Ngày cuối cùng có chặng "Trả phòng (Check-out) & Gửi hành lý" (~11:00-12:00 hoặc trước giờ về) tại tỉnh cuối cùng (đặt dia_diem_id là "").'
+        : '8. Với chuyến đi từ 2 ngày trở lên: hãy chèn chặng "Nhận phòng (Check-in) & Nghỉ ngơi" vào đầu giờ chiều Ngày 1 (khoảng 13:30-14:30 hoặc sau giờ đến nếu đến muộn) và chặng "Trả phòng (Check-out) & Gửi hành lý" vào buổi trưa Ngày cuối (khoảng 11:00-12:00 hoặc trước giờ về) phù hợp với phong cách lưu trú đã chọn (đặt dia_diem_id là "").'
+      : '',
+    '9. Ước tính chi phí thực tế (vé tham quan + ăn uống + di chuyển + lưu trú) cho cả nhóm và đối chiếu ngân sách.',
   ]
     .filter(Boolean)
     .join('\n');
@@ -230,6 +236,15 @@ export const generateItineraryWithGemini = async ({
     preferences.doi_tuong ? `- Đối tượng đồng hành: ${preferences.doi_tuong}` : '',
     preferences.luu_tru && preferences.luu_tru !== 'Linh hoạt'
       ? `- Phong cách lưu trú ưu tiên: ${preferences.luu_tru}`
+      : '',
+    preferences.che_do_an && preferences.che_do_an !== 'Không yêu cầu'
+      ? `- Chế độ ăn uống & ẩm thực ưu tiên: ${preferences.che_do_an}`
+      : '',
+    preferences.khung_gio_uu_tien && preferences.khung_gio_uu_tien !== 'Linh hoạt'
+      ? `- Khung giờ ưu tiên hoạt động: ${preferences.khung_gio_uu_tien}`
+      : '',
+    preferences.ghi_chu_nang_cao
+      ? `- Yêu cầu tùy chỉnh chi tiết từ người dùng (ƯU TIÊN TUÂN THỦ): ${preferences.ghi_chu_nang_cao}`
       : '',
     preferences.diem_xuat_phat
       ? `- Điểm xuất phát ngày đầu tiên: ${preferences.diem_xuat_phat} (tính chặng đầu từ điểm này)`
