@@ -24,10 +24,11 @@ import {
   TrendingUp,
   Filter,
   Loader2,
-  BarChart3
+  Printer,
+  RefreshCw,
 } from 'lucide-react';
 
-const STAR_COLORS = ['#0D9488', '#10B981', '#F59E0B', '#F97316', '#EF4444'];
+const STAR_COLORS = ['#006b5f', '#10B981', '#F59E0B', '#F97316', '#EF4444'];
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState(null);
@@ -86,38 +87,42 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header & Date Filter Bar (UTC+7) */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-teal-600 mb-1">
-            <BarChart3 className="w-4 h-4" />
-            <span>Tổng quan hệ thống</span>
-          </div>
-          <h1 className="text-2xl font-black text-slate-900">Tổng quan hệ thống TripMate</h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Thống kê hoạt động người dùng, lịch trình và đánh giá.
-          </p>
-        </div>
+      {/* Page Title */}
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wider text-brand">
+          TỔNG QUAN, THỐNG KÊ VÀ BÁO CÁO (UTC+7)
+        </p>
+        <h1 className="text-2xl sm:text-[28px] font-bold text-ink tracking-tight mt-0.5">
+          Tổng quan hệ thống TripMate
+        </h1>
+      </div>
 
-        <form onSubmit={handleApplyFilter} className="flex flex-wrap items-center gap-2">
+      {/* Top Bar Filter & Actions (Stitch UI_26) */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <form onSubmit={handleApplyFilter} className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-soft text-ink-muted text-xs sm:text-sm font-medium">
+            <Calendar className="w-4 h-4 text-brand" />
+            <span>Khoảng thời gian:</span>
+          </span>
+
           <button
             type="button"
             onClick={() => handleQuickPreset(7)}
-            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-teal-50 hover:text-teal-700 text-slate-700 transition"
+            className="px-3.5 py-2 rounded-full text-xs font-semibold bg-surface-soft hover:bg-surface-muted hover:text-brand text-ink transition cursor-pointer"
           >
             7 ngày
           </button>
           <button
             type="button"
             onClick={() => handleQuickPreset(30)}
-            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-teal-50 hover:text-teal-700 text-slate-700 transition"
+            className="px-3.5 py-2 rounded-full text-xs font-semibold bg-surface-soft hover:bg-surface-muted hover:text-brand text-ink transition cursor-pointer"
           >
             30 ngày
           </button>
           <button
             type="button"
             onClick={() => handleQuickPreset(null)}
-            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-teal-50 hover:text-teal-700 text-slate-700 transition"
+            className="px-3.5 py-2 rounded-full text-xs font-semibold bg-surface-soft hover:bg-surface-muted hover:text-brand text-ink transition cursor-pointer"
           >
             Tất cả
           </button>
@@ -126,98 +131,174 @@ export default function AdminDashboardPage() {
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-500"
+            className="px-3.5 py-2 text-xs bg-white border border-slate-200 rounded-full text-ink focus:outline-none focus:border-brand shadow-2xs"
           />
-          <span className="text-xs text-slate-400">→</span>
+          <span className="text-xs text-ink-muted">→</span>
           <input
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
-            className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-500"
+            className="px-3.5 py-2 text-xs bg-white border border-slate-200 rounded-full text-ink focus:outline-none focus:border-brand shadow-2xs"
           />
 
           <button
             type="submit"
-            className="px-4 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition flex items-center gap-1.5"
+            className="px-5 py-2 rounded-full bg-brand-light hover:bg-brand text-[#00423b] hover:text-white text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
           >
             <Filter className="w-3.5 h-3.5" />
-            <span>Lọc</span>
+            <span>Áp dụng</span>
           </button>
         </form>
+
+        <div className="flex items-center gap-2 shrink-0 self-end xl:self-auto">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200/80 hover:border-brand text-ink-muted hover:text-brand text-xs sm:text-sm font-semibold transition shadow-2xs cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+            <span>Xuất báo cáo PDF/Excel</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => fetchStats(startDate, endDate)}
+            title="Làm mới dữ liệu"
+            className="w-9 h-9 rounded-full bg-white border border-slate-200/80 hover:border-brand text-ink-muted hover:text-brand flex items-center justify-center transition shadow-2xs cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {loading ? (
-        <div className="py-24 text-center bg-white rounded-2xl border border-slate-200">
-          <Loader2 className="w-9 h-9 text-teal-600 animate-spin mx-auto mb-2" />
-          <p className="text-xs text-slate-500">Đang tổng hợp dữ liệu báo cáo...</p>
+        <div className="py-24 text-center bg-white rounded-2xl border border-slate-100 shadow-xs">
+          <Loader2 className="w-9 h-9 text-brand animate-spin mx-auto mb-2" />
+          <p className="text-xs text-ink-muted">Đang tổng hợp dữ liệu báo cáo...</p>
         </div>
       ) : (
         <>
-          {/* KPI Cards */}
+          {/* KPI Stat Cards Row (Stitch UI_26) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-teal-600 mb-2">
-                <span className="text-xs font-bold uppercase">Người dùng</span>
-                <Users className="w-5 h-5" />
+            {/* Stat 1: Khách hàng */}
+            <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs flex flex-col justify-between gap-4">
+              <div className="flex items-center justify-between">
+                <div className="w-10 h-10 rounded-xl bg-brand-light/20 text-brand flex items-center justify-center">
+                  <Users className="w-5 h-5" />
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#ecfdf5] text-[#059669] text-xs font-semibold">
+                  +{overview.nguoi_dung_trong_ky || 0} kỳ này
+                </span>
               </div>
-              <p className="text-2xl font-black text-slate-900">{overview.tong_nguoi_dung || 0}</p>
-              <p className="text-[11px] text-slate-500 mt-1">
-                Trong kỳ lọc: +{overview.nguoi_dung_trong_ky || 0}
-              </p>
+              <div>
+                <p className="text-xs text-ink-muted">Khách hàng</p>
+                <p className="text-2xl font-bold text-ink tracking-tight mt-0.5">
+                  {(overview.tong_nguoi_dung || 0).toLocaleString('vi-VN')}
+                </p>
+                <p className="text-[11px] text-ink-muted mt-0.5">Tổng tài khoản hệ thống</p>
+              </div>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-emerald-600 mb-2">
-                <span className="text-xs font-bold uppercase">Địa điểm</span>
-                <MapPin className="w-5 h-5" />
+            {/* Stat 2: Địa điểm du lịch */}
+            <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs flex flex-col justify-between gap-4">
+              <div className="flex items-center justify-between">
+                <div className="w-10 h-10 rounded-xl bg-accent-soft text-[#775a00] flex items-center justify-center">
+                  <MapPin className="w-5 h-5" />
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#fffbeb] text-[#b45309] text-xs font-semibold">
+                  Công khai
+                </span>
               </div>
-              <p className="text-2xl font-black text-slate-900">{overview.tong_dia_diem || 0}</p>
-              <p className="text-[11px] text-slate-500 mt-1">Đang hiển thị công khai</p>
+              <div>
+                <p className="text-xs text-ink-muted">Địa điểm du lịch</p>
+                <p className="text-2xl font-bold text-ink tracking-tight mt-0.5">
+                  {(overview.tong_dia_diem || 0).toLocaleString('vi-VN')}
+                </p>
+                <p className="text-[11px] text-ink-muted mt-0.5">Đang hiển thị toàn quốc</p>
+              </div>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-indigo-600 mb-2">
-                <span className="text-xs font-bold uppercase">Lịch trình</span>
-                <Calendar className="w-5 h-5" />
+            {/* Stat 3: Lịch trình tạo */}
+            <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs flex flex-col justify-between gap-4">
+              <div className="flex items-center justify-between">
+                <div className="w-10 h-10 rounded-xl bg-[#dae2fd] text-indigo-700 flex items-center justify-center">
+                  <Calendar className="w-5 h-5" />
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#f0fdfa] text-brand text-xs font-semibold">
+                  AI: {overview.lich_trinh_ai || 0}
+                </span>
               </div>
-              <p className="text-2xl font-black text-slate-900">{overview.tong_lich_trinh || 0}</p>
-              <p className="text-[11px] text-slate-500 mt-1">
-                AI: {overview.lich_trinh_ai || 0} • Thủ công: {overview.lich_trinh_thu_cong || 0}
-              </p>
+              <div>
+                <p className="text-xs text-ink-muted">Lịch trình tạo</p>
+                <p className="text-2xl font-bold text-ink tracking-tight mt-0.5">
+                  {(overview.tong_lich_trinh || 0).toLocaleString('vi-VN')}
+                </p>
+                <p className="text-[11px] text-ink-muted mt-0.5">
+                  Thủ công: {overview.lich_trinh_thu_cong || 0} chuyến
+                </p>
+              </div>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-amber-600 mb-2">
-                <span className="text-xs font-bold uppercase">Cẩm nang</span>
-                <BookOpen className="w-5 h-5" />
+            {/* Stat 4: Cẩm nang du lịch */}
+            <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs flex flex-col justify-between gap-4">
+              <div className="flex items-center justify-between">
+                <div className="w-10 h-10 rounded-xl bg-surface-tint text-brand flex items-center justify-center">
+                  <BookOpen className="w-5 h-5" />
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-brand/10 text-brand text-xs font-semibold">
+                  Đã xuất bản
+                </span>
               </div>
-              <p className="text-2xl font-black text-slate-900">{overview.tong_cam_nang || 0}</p>
-              <p className="text-[11px] text-slate-500 mt-1">Bài viết cộng đồng</p>
+              <div>
+                <p className="text-xs text-ink-muted">Cẩm nang du lịch</p>
+                <p className="text-2xl font-bold text-ink tracking-tight mt-0.5">
+                  {(overview.tong_cam_nang || 0).toLocaleString('vi-VN')}
+                </p>
+                <p className="text-[11px] text-ink-muted mt-0.5">Bài viết cộng đồng</p>
+              </div>
             </div>
 
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-              <div className="flex items-center justify-between text-orange-500 mb-2">
-                <span className="text-xs font-bold uppercase">Đánh giá TB</span>
-                <Star className="w-5 h-5 fill-current" />
+            {/* Stat 5: Đánh giá */}
+            <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs flex flex-col justify-between gap-4">
+              <div className="flex items-center justify-between">
+                <div className="w-10 h-10 rounded-xl bg-[#fef3c7] text-[#92400e] flex items-center justify-center">
+                  <Star className="w-5 h-5 fill-current" />
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#fffbeb] text-[#92400e] text-xs font-semibold">
+                  {overview.diem_danh_gia_tb_he_thong || 0}★
+                </span>
               </div>
-              <p className="text-2xl font-black text-slate-900">
-                {overview.diem_danh_gia_tb_he_thong || 0} / 5
-              </p>
-              <p className="text-[11px] text-slate-500 mt-1">
-                Tổng {overview.tong_danh_gia || 0} lượt đánh giá
-              </p>
+              <div>
+                <p className="text-xs text-ink-muted">Đánh giá cộng đồng</p>
+                <p className="text-2xl font-bold text-ink tracking-tight mt-0.5">
+                  {(overview.tong_danh_gia || 0).toLocaleString('vi-VN')}
+                </p>
+                <p className="text-[11px] text-ink-muted mt-0.5">Lượt đánh giá xác thực</p>
+              </div>
             </div>
           </div>
 
-          {/* Charts Grid */}
+          {/* Analytical Charts Grid (Stitch UI_26) */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* 1. Biểu đồ Tăng trưởng người dùng & lịch trình */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs lg:col-span-2">
-              <div className="flex items-center gap-2 mb-4">
-                <TrendingUp className="w-5 h-5 text-teal-600" />
-                <h2 className="text-base font-bold text-slate-900">
-                  Biểu đồ tăng trưởng người dùng & lịch trình
-                </h2>
+            <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-xs lg:col-span-2">
+              <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-brand-light" />
+                    <h2 className="text-lg font-semibold text-ink">
+                      Tăng trưởng người dùng &amp; lịch trình mới
+                    </h2>
+                  </div>
+                  <p className="text-xs text-ink-muted mt-0.5 pl-4.5">
+                    Theo dõi số lượng đăng ký mới và lịch trình được tạo theo ngày
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xl font-bold text-brand">
+                    +{overview.nguoi_dung_trong_ky || 0}
+                  </p>
+                  <p className="text-xs text-ink-muted">người dùng trong kỳ</p>
+                </div>
               </div>
               <div className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
@@ -231,8 +312,9 @@ export default function AdminDashboardPage() {
                       type="monotone"
                       dataKey="nguoi_dung_moi"
                       name="Người dùng mới"
-                      stroke="#0D9488"
-                      fill="#99F6E4"
+                      stroke="#006b5f"
+                      fill="#71f8e4"
+                      fillOpacity={0.35}
                       strokeWidth={2}
                     />
                     <Area
@@ -249,10 +331,21 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* 2. Biểu đồ Lịch trình theo tỉnh thành */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-              <h2 className="text-base font-bold text-slate-900 mb-4">
-                Lịch trình du lịch theo tỉnh / thành phố
-              </h2>
+            <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-xs">
+              <div className="flex items-start justify-between gap-3 mb-5">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-brand" />
+                    <h2 className="text-lg font-semibold text-ink">
+                      Lịch trình theo tỉnh / thành phố
+                    </h2>
+                  </div>
+                  <p className="text-xs text-ink-muted mt-0.5 pl-4.5">
+                    Phân bố điểm đến được lập kế hoạch nhiều nhất
+                  </p>
+                </div>
+                <TrendingUp className="w-5 h-5 text-brand shrink-0" />
+              </div>
               <div className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={charts.lich_trinh_theo_tinh_thanh || []}>
@@ -263,7 +356,7 @@ export default function AdminDashboardPage() {
                     <Bar
                       dataKey="so_lich_trinh"
                       name="Số lịch trình"
-                      fill="#0D9488"
+                      fill="#006b5f"
                       radius={[8, 8, 0, 0]}
                     />
                   </BarChart>
@@ -272,10 +365,23 @@ export default function AdminDashboardPage() {
             </div>
 
             {/* 3. Biểu đồ Phân bố đánh giá 1-5 sao */}
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-              <h2 className="text-base font-bold text-slate-900 mb-4">
-                Phân bố đánh giá cộng đồng (1–5 sao)
-              </h2>
+            <div className="bg-white p-6 rounded-2xl border border-slate-100 shadow-xs">
+              <div className="flex items-start justify-between gap-3 mb-5">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-accent" />
+                    <h2 className="text-lg font-semibold text-ink">
+                      Phân bố đánh giá cộng đồng (1–5 sao)
+                    </h2>
+                  </div>
+                  <p className="text-xs text-ink-muted mt-0.5 pl-4.5">
+                    Tỷ lệ mức độ hài lòng của du khách trên toàn hệ thống
+                  </p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-[#fffbeb] text-[#92400e] text-xs font-bold shrink-0">
+                  {overview.diem_danh_gia_tb_he_thong || 0} / 5 ★
+                </span>
+              </div>
               <div className="h-72 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>

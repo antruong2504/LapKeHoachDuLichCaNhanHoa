@@ -12,7 +12,9 @@ import {
   Share2,
   CheckCircle2,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  MapPin,
+  Clock,
 } from 'lucide-react';
 
 const QUICK_DELETE_REASONS = [
@@ -105,6 +107,9 @@ export default function AdminGuidesPage() {
     }
   };
 
+  const totalComments = guides.reduce((sum, g) => sum + Number(g.so_binh_luan || 0), 0);
+  const totalShares = guides.reduce((sum, g) => sum + Number(g.so_chia_se || 0), 0);
+
   return (
     <div className="space-y-6">
       {toastMsg && (
@@ -114,141 +119,201 @@ export default function AdminGuidesPage() {
         </div>
       )}
 
-      {/* Header */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-teal-600 mb-1">
-            <BookOpen className="w-4 h-4" />
-            <span>Quản trị nội dung</span>
+      {/* Top Context & Header (Stitch UI_34) */}
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+          <span>BẢNG ĐIỀU KHIỂN</span>
+          <span>›</span>
+          <span>QUẢN TRỊ NỘI DUNG</span>
+          <span>›</span>
+          <span className="text-brand">CẨM NANG</span>
+        </div>
+        <h1 className="text-2xl sm:text-[28px] font-bold text-ink tracking-tight">
+          Quản lý cẩm nang du lịch
+        </h1>
+        <p className="text-sm text-ink-muted max-w-2xl">
+          Duyệt, quản lý và kiểm duyệt các bài viết cẩm nang chia sẻ kinh nghiệm du lịch từ cộng đồng TripMate.
+        </p>
+      </div>
+
+      {/* 3 Quick Metric Cards (Stitch UI_34) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white rounded-2xl p-5 shadow-xs border border-slate-100 flex items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              ĐÃ XUẤT BẢN
+            </p>
+            <p className="text-3xl font-bold text-ink mt-1">{pagination.total}</p>
+            <p className="text-xs text-ink-muted mt-1">Hiển thị công khai trên hệ thống</p>
           </div>
-          <h1 className="text-2xl font-black text-slate-900">Quản lý cẩm nang du lịch</h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Kiểm duyệt và quản lý bài viết cẩm nang du lịch.
-          </p>
+          <div className="w-13 h-13 rounded-2xl bg-surface-soft text-brand flex items-center justify-center shrink-0">
+            <BookOpen className="w-6 h-6" />
+          </div>
         </div>
 
-        <form onSubmit={handleSearch} className="flex items-center gap-2">
-          <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+        <div className="relative overflow-hidden bg-white rounded-2xl p-5 shadow-xs border border-slate-100 flex items-center justify-between gap-4">
+          <div className="pointer-events-none absolute -bottom-4 -right-4 w-24 h-24 rounded-full bg-accent/20 blur-xl" />
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#775a00]">
+              BÌNH LUẬN CỘNG ĐỒNG
+            </p>
+            <p className="text-3xl font-bold text-ink mt-1">{totalComments}</p>
+            <p className="text-xs text-ink-muted mt-1">Tổng tương tác trên trang hiện tại</p>
+          </div>
+          <div className="relative w-13 h-13 rounded-2xl bg-accent/30 text-[#775a00] flex items-center justify-center shrink-0">
+            <MessageCircle className="w-6 h-6" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-5 shadow-xs border border-slate-100 flex items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-brand">
+              LƯỢT CHIA SẺ
+            </p>
+            <p className="text-3xl font-bold text-ink mt-1">{totalShares}</p>
+            <p className="text-xs text-ink-muted mt-1">Lan tỏa cẩm nang du lịch</p>
+          </div>
+          <div className="w-13 h-13 rounded-2xl bg-surface-muted text-brand flex items-center justify-center shrink-0">
+            <Share2 className="w-6 h-6" />
+          </div>
+        </div>
+      </div>
+
+      {/* Search Ribbon (Stitch UI_34) */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs">
+        <form onSubmit={handleSearch} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 max-w-2xl">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-ink-muted absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Tìm tiêu đề, tác giả..."
-              className="pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-teal-500"
+              placeholder="Tìm tiêu đề, nội dung, tác giả..."
+              className="w-full h-11 pl-11 pr-4 text-sm bg-surface-soft border border-transparent focus:border-brand/30 focus:bg-white rounded-full text-ink placeholder:text-ink-muted focus:outline-none transition"
             />
           </div>
           <button
             type="submit"
-            className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold transition"
+            className="h-11 px-6 rounded-full bg-brand hover:bg-brand-hover text-white text-sm font-semibold transition cursor-pointer shrink-0 inline-flex items-center justify-center gap-2"
           >
-            Tìm
+            <Search className="w-4 h-4" />
+            <span>Tìm kiếm</span>
           </button>
         </form>
       </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      {/* Main Content Container (Stitch UI_34) */}
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
+        <div className="bg-surface-soft px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <BookOpen className="w-4 h-4 text-brand" />
+            <h2 className="text-base sm:text-lg font-semibold text-ink">Danh sách cẩm nang</h2>
+            <span className="px-2.5 py-0.5 rounded-full bg-brand/10 text-brand text-xs font-semibold">
+              {pagination.total} bài viết
+            </span>
+          </div>
+          <span className="text-xs text-ink-muted">Dữ liệu cập nhật theo thời gian thực</span>
+        </div>
+
         {loading ? (
           <div className="py-16 text-center">
-            <Loader2 className="w-8 h-8 text-teal-600 animate-spin mx-auto mb-2" />
-            <p className="text-xs text-slate-500">Đang tải danh sách cẩm nang...</p>
+            <Loader2 className="w-8 h-8 text-brand animate-spin mx-auto mb-2" />
+            <p className="text-xs text-ink-muted">Đang tải danh sách cẩm nang...</p>
           </div>
         ) : guides.length === 0 ? (
           <div className="py-16 text-center text-sm text-slate-400">
             Không có bài viết cẩm nang nào phù hợp.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-3.5 px-4">Bài viết cẩm nang</th>
-                  <th className="py-3.5 px-4">Tác giả</th>
-                  <th className="py-3.5 px-4">Ngày đăng</th>
-                  <th className="py-3.5 px-4 text-center">Tương tác</th>
-                  <th className="py-3.5 px-4 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
-                {guides.map((guide) => (
-                  <tr key={guide.id} className="hover:bg-slate-50/70 transition">
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-3 max-w-md">
-                        <img
-                          src={
-                            guide.anh_dai_dien ||
-                            'https://images.unsplash.com/photo-1528127269322-539801943592?w=200'
-                          }
-                          alt={guide.tieu_de}
-                          className="w-12 h-12 rounded-xl object-cover shrink-0 border border-slate-200"
-                        />
-                        <div className="min-w-0">
-                          <p className="font-bold text-slate-900 truncate">{guide.tieu_de}</p>
-                          <p className="text-xs text-slate-500 truncate mt-0.5">
-                            {guide.mo_ta_ngan || guide.noi_dung}
-                          </p>
-                        </div>
-                      </div>
-                    </td>
+          <div className="divide-y divide-slate-100">
+            {guides.map((guide) => (
+              <div
+                key={guide.id}
+                className="p-5 sm:p-6 hover:bg-surface transition flex flex-col md:flex-row md:items-center justify-between gap-4"
+              >
+                <div className="flex flex-col sm:flex-row items-start gap-4 flex-1 min-w-0">
+                  <div className="w-full sm:w-36 h-40 sm:h-24 rounded-xl overflow-hidden bg-surface-muted shrink-0 shadow-xs">
+                    <img
+                      src={
+                        guide.anh_dai_dien ||
+                        'https://images.unsplash.com/photo-1528127269322-539801943592?w=300'
+                      }
+                      alt={guide.tieu_de}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
 
-                    <td className="py-3.5 px-4">
-                      <p className="font-semibold text-slate-800 text-xs sm:text-sm">
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {guide.tinh_thanh?.ten_tinh_thanh && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-accent/25 text-accent-ink text-xs font-semibold">
+                          <MapPin className="w-3 h-3" />
+                          {guide.tinh_thanh.ten_tinh_thanh}
+                        </span>
+                      )}
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#4fdbc8]/30 text-[#00201c] text-xs font-semibold">
+                        Đã xuất bản
+                      </span>
+                    </div>
+
+                    <h3 className="text-base sm:text-lg font-semibold text-ink line-clamp-1">
+                      {guide.tieu_de}
+                    </h3>
+
+                    <p className="text-xs sm:text-sm text-ink-muted line-clamp-1">
+                      {guide.mo_ta_ngan || guide.noi_dung}
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-ink-muted">
+                      <span className="font-semibold text-ink">
                         {guide.tac_gia?.ho_ten || 'Người dùng'}
-                      </p>
-                      <p className="text-[11px] text-slate-400">{guide.tac_gia?.email}</p>
-                    </td>
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5 text-brand" />
+                        {guide.ngay_dang_vn ||
+                          new Date(guide.ngay_dang).toLocaleString('vi-VN', {
+                            timeZone: 'Asia/Ho_Chi_Minh',
+                          })}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <MessageCircle className="w-3.5 h-3.5 text-brand" />
+                        {guide.so_binh_luan || 0} bình luận
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Share2 className="w-3.5 h-3.5 text-amber-500" />
+                        {guide.so_chia_se || 0} chia sẻ
+                      </span>
+                    </div>
+                  </div>
+                </div>
 
-                    <td className="py-3.5 px-4 text-xs text-slate-600">
-                      {guide.ngay_dang_vn ||
-                        new Date(guide.ngay_dang).toLocaleString('vi-VN', {
-                          timeZone: 'Asia/Ho_Chi_Minh',
-                        })}
-                    </td>
-
-                    <td className="py-3.5 px-4 text-center">
-                      <div className="inline-flex items-center gap-3 text-xs text-slate-600">
-                        <span className="flex items-center gap-1">
-                          <MessageCircle className="w-3.5 h-3.5 text-teal-600" />
-                          {guide.so_binh_luan || 0}
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Share2 className="w-3.5 h-3.5 text-amber-500" />
-                          {guide.so_chia_se || 0}
-                        </span>
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 px-4 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setViewingGuide(guide)}
-                          className="p-2 rounded-lg text-slate-600 hover:text-teal-700 hover:bg-teal-50 transition"
-                          title="Xem chi tiết"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenDeleteModal(guide)}
-                          className="p-2 rounded-lg text-red-600 hover:bg-red-50 transition"
-                          title="Xóa bài viết"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                {/* Actions */}
+                <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
+                  <button
+                    type="button"
+                    onClick={() => setViewingGuide(guide)}
+                    className="w-10 h-10 rounded-full bg-surface-soft hover:bg-brand text-brand hover:text-white flex items-center justify-center transition cursor-pointer"
+                    title="Xem chi tiết"
+                  >
+                    <Eye className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenDeleteModal(guide)}
+                    className="w-10 h-10 rounded-full bg-danger-soft/50 hover:bg-danger text-danger hover:text-white flex items-center justify-center transition cursor-pointer"
+                    title="Xóa bài viết"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
         {/* Pagination */}
         {pagination.totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <div className="px-6 py-4 bg-surface border-t border-slate-100 flex items-center justify-between text-xs text-ink-muted">
             <span>
               Trang {page} / {pagination.totalPages} (Tổng {pagination.total} bài viết)
             </span>
@@ -257,7 +322,7 @@ export default function AdminGuidesPage() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
-                className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50"
+                className="w-8 h-8 rounded-full bg-white border border-slate-200 disabled:opacity-40 hover:border-brand flex items-center justify-center cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -265,7 +330,7 @@ export default function AdminGuidesPage() {
                 type="button"
                 disabled={page >= pagination.totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50"
+                className="w-8 h-8 rounded-full bg-white border border-slate-200 disabled:opacity-40 hover:border-brand flex items-center justify-center cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -280,16 +345,16 @@ export default function AdminGuidesPage() {
       {viewingGuide && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-100 overflow-hidden">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-slate-900 truncate pr-4">
+            <div className="p-5 bg-surface border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-lg font-bold text-ink truncate pr-4">
                 {viewingGuide.tieu_de}
               </h3>
               <button
                 type="button"
                 onClick={() => setViewingGuide(null)}
-                className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"
+                className="w-9 h-9 rounded-full bg-white text-ink-muted hover:text-ink flex items-center justify-center shadow-xs cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -301,11 +366,11 @@ export default function AdminGuidesPage() {
                   className="w-full max-h-64 object-cover rounded-2xl"
                 />
               )}
-              <p className="text-xs text-slate-500">
-                Tác giả: <strong>{viewingGuide.tac_gia?.ho_ten}</strong> • Đăng lúc:{' '}
+              <p className="text-xs text-ink-muted">
+                Tác giả: <strong className="text-ink">{viewingGuide.tac_gia?.ho_ten}</strong> • Đăng lúc:{' '}
                 {viewingGuide.ngay_dang_vn}
               </p>
-              <div className="text-sm text-slate-700 leading-relaxed whitespace-pre-line bg-slate-50 p-4 rounded-2xl border border-slate-100">
+              <div className="text-sm text-ink leading-relaxed whitespace-pre-line bg-surface-soft/60 p-4 rounded-2xl">
                 {viewingGuide.noi_dung}
               </div>
             </div>
@@ -318,14 +383,14 @@ export default function AdminGuidesPage() {
       {/* ======================================================== */}
       {deletingGuide && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-red-100">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100">
             <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-              <div className="w-11 h-11 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-2xl bg-danger-soft/60 text-danger flex items-center justify-center shrink-0">
                 <ShieldAlert className="w-6 h-6" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-lg font-black text-slate-900">Xóa cẩm nang vi phạm</h3>
-                <p className="text-xs text-slate-500 truncate">
+                <h3 className="text-lg font-bold text-ink">Xóa cẩm nang vi phạm</h3>
+                <p className="text-xs text-ink-muted truncate">
                   "{deletingGuide.tieu_de}" — Tác giả: {deletingGuide.tac_gia?.ho_ten}
                 </p>
               </div>
@@ -339,8 +404,8 @@ export default function AdminGuidesPage() {
               )}
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
-                  Lý do xóa bài viết (Bắt buộc gửi cho tác giả) <span className="text-red-500">*</span>
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
+                  Lý do xóa bài viết (Bắt buộc gửi cho tác giả) <span className="text-danger">*</span>
                 </label>
 
                 <div className="flex flex-wrap gap-1.5 mb-2.5">
@@ -349,7 +414,7 @@ export default function AdminGuidesPage() {
                       key={reason}
                       type="button"
                       onClick={() => setDeleteReason(reason)}
-                      className="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-600 transition"
+                      className="text-[11px] px-3 py-1 rounded-full bg-surface-soft hover:bg-danger-soft/50 hover:text-danger text-ink-muted font-medium transition cursor-pointer"
                     >
                       {reason}
                     </button>
@@ -362,7 +427,7 @@ export default function AdminGuidesPage() {
                   value={deleteReason}
                   onChange={(e) => setDeleteReason(e.target.value)}
                   placeholder="Nhập lý do xóa bài viết..."
-                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-red-500"
+                  className="w-full px-4 py-3 text-sm bg-surface-soft border border-transparent focus:border-danger/30 focus:bg-white rounded-2xl text-ink focus:outline-none transition"
                 />
               </div>
 
@@ -371,14 +436,14 @@ export default function AdminGuidesPage() {
                   type="button"
                   disabled={isDeleting}
                   onClick={() => setDeletingGuide(null)}
-                  className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold hover:bg-slate-50"
+                  className="flex-1 py-2.5 rounded-full bg-surface-soft text-ink text-xs sm:text-sm font-semibold hover:bg-surface-muted cursor-pointer"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
                   disabled={isDeleting}
-                  className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-red-600/25 disabled:opacity-50"
+                  className="flex-1 py-2.5 rounded-full bg-danger hover:bg-red-700 text-white text-xs sm:text-sm font-semibold shadow-sm disabled:opacity-50 cursor-pointer"
                 >
                   {isDeleting ? 'Đang xóa...' : 'Xác nhận xóa & Gửi TB'}
                 </button>

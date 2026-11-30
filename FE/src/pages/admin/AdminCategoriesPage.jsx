@@ -1,18 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  FolderTree, 
-  FolderPlus, 
-  Plus, 
-  Edit2, 
-  Trash2, 
-  MapPin, 
-  AlertCircle, 
-  CheckCircle2, 
-  X, 
-  ChevronRight, 
+import {
+  FolderTree,
+  FolderPlus,
+  Plus,
+  Edit2,
+  Trash2,
+  MapPin,
+  AlertCircle,
+  CheckCircle2,
+  X,
   Layers,
   FolderOpen,
-  Info
+  Search,
+  RefreshCw,
 } from 'lucide-react';
 import { categoryService } from '../../services/categoryService';
 
@@ -20,6 +20,8 @@ export default function AdminCategoriesPage() {
   const [treeData, setTreeData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState({ type: '', message: '' });
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedGroupFilter, setSelectedGroupFilter] = useState('');
 
   // Modal State
   const [groupModalOpen, setGroupModalOpen] = useState(false);
@@ -168,13 +170,38 @@ export default function AdminCategoriesPage() {
     }
   };
 
+  const totalCategories = treeData.reduce((sum, g) => sum + (g.danh_mucs?.length || 0), 0);
+  const totalLinkedPlaces = treeData.reduce(
+    (sum, g) => sum + (g.danh_mucs || []).reduce((s, c) => s + Number(c.so_dia_diem || 0), 0),
+    0
+  );
+
+  const filteredTree = treeData
+    .filter((g) => (!selectedGroupFilter ? true : g.id.toString() === selectedGroupFilter.toString()))
+    .map((g) => {
+      if (!searchTerm.trim()) return g;
+      const q = searchTerm.trim().toLowerCase();
+      const groupMatch =
+        (g.ten_nhom || '').toLowerCase().includes(q) ||
+        (g.mo_ta || '').toLowerCase().includes(q);
+      const matchedCats = (g.danh_mucs || []).filter(
+        (c) =>
+          (c.ten_danh_muc || '').toLowerCase().includes(q) ||
+          (c.mo_ta || '').toLowerCase().includes(q)
+      );
+      if (groupMatch) return g;
+      if (matchedCats.length > 0) return { ...g, danh_mucs: matchedCats };
+      return null;
+    })
+    .filter(Boolean);
+
   return (
     <div className="space-y-6">
       {/* Toast Alert */}
       {toast.message && (
         <div
           className={`fixed top-20 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl text-sm font-medium transition-all transform animate-in slide-in-from-top-4 ${
-            toast.type === 'success' ? 'bg-teal-600 text-white' : 'bg-red-600 text-white'
+            toast.type === 'success' ? 'bg-brand text-white' : 'bg-red-600 text-white'
           }`}
         >
           {toast.type === 'success' ? (
@@ -186,105 +213,216 @@ export default function AdminCategoriesPage() {
         </div>
       )}
 
-      {/* Header Section */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-3xl border border-slate-200 shadow-xs">
-        <div>
-          <div className="flex items-center gap-2 text-teal-700 font-semibold text-xs uppercase tracking-wider mb-1">
-            <FolderTree className="w-4 h-4" />
-            <span>Danh mục địa điểm</span>
-          </div>
-          <h1 className="text-2xl font-black text-slate-900">Quản lý Danh mục</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Quản lý nhóm danh mục và các danh mục con của địa điểm du lịch.
-          </p>
+      {/* Top Bar / Breadcrumb & Header (Stitch UI_29) */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+          <span>Bảng điều khiển</span>
+          <span>›</span>
+          <span>Quản trị hệ thống</span>
+          <span>›</span>
+          <span className="text-brand">Quản lý danh mục</span>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            onClick={handleOpenCreateGroup}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer"
-          >
-            <FolderPlus className="w-4 h-4 text-teal-400" />
-            <span>Thêm nhóm danh mục</span>
-          </button>
-          <button
-            onClick={() => handleOpenCreateCategory()}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-md shadow-teal-600/20 transition cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Thêm mục con</span>
-          </button>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pt-1">
+          <div>
+            <h1 className="text-2xl sm:text-[28px] font-bold text-ink tracking-tight">
+              Quản lý danh mục
+            </h1>
+            <p className="text-sm text-ink-muted mt-1 max-w-2xl">
+              Quản lý các nhóm phân loại địa điểm du lịch, cẩm nang và gợi ý AI cho người dùng toàn hệ thống.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              onClick={handleOpenCreateGroup}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 hover:border-brand text-ink text-xs sm:text-sm font-semibold rounded-full shadow-2xs transition cursor-pointer"
+            >
+              <FolderPlus className="w-4 h-4 text-brand" />
+              <span>Thêm nhóm danh mục</span>
+            </button>
+            <button
+              onClick={() => handleOpenCreateCategory()}
+              className="inline-flex items-center gap-2 px-6 py-2.5 bg-brand hover:bg-brand-hover text-white text-xs sm:text-sm font-semibold rounded-full shadow-xs transition cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Thêm danh mục mới</span>
+            </button>
+          </div>
         </div>
+      </div>
+
+      {/* Stats Strip & Insight Cards (3 cols - Stitch UI_29) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="bg-white rounded-xl p-4 shadow-xs border border-slate-100 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-xl bg-brand-light/10 text-brand flex items-center justify-center shrink-0">
+              <Layers className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                NHÓM DANH MỤC
+              </p>
+              <div className="flex items-baseline gap-2 mt-0.5">
+                <span className="text-2xl font-bold text-ink">{treeData.length}</span>
+                <span className="text-xs font-medium text-brand">Hoạt động tốt</span>
+              </div>
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-full bg-surface-soft text-brand flex items-center justify-center shrink-0">
+            <FolderTree className="w-4 h-4" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-4 shadow-xs border border-slate-100 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-xl bg-accent/20 text-[#775a00] flex items-center justify-center shrink-0">
+              <FolderOpen className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                DANH MỤC CON
+              </p>
+              <div className="flex items-baseline gap-2 mt-0.5">
+                <span className="text-2xl font-bold text-ink">{totalCategories}</span>
+                <span className="text-xs text-ink-muted">Tối đa 10 / nhóm</span>
+              </div>
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-full bg-surface-soft text-ink-muted flex items-center justify-center shrink-0">
+            <Layers className="w-4 h-4" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-4 shadow-xs border border-slate-100 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-xl bg-[#5cb2a9]/20 text-[#00423d] flex items-center justify-center shrink-0">
+              <MapPin className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                ĐỊA ĐIỂM LIÊN KẾT
+              </p>
+              <div className="flex items-baseline gap-2 mt-0.5">
+                <span className="text-2xl font-bold text-ink">
+                  {totalLinkedPlaces.toLocaleString('vi-VN')}
+                </span>
+                <span className="text-xs font-medium text-brand">Toàn quốc</span>
+              </div>
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-full bg-surface-soft text-brand flex items-center justify-center shrink-0">
+            <MapPin className="w-4 h-4" />
+          </div>
+        </div>
+      </div>
+
+      {/* Search & Filter Controls (Stitch UI_29) */}
+      <div className="bg-white rounded-xl p-4 shadow-xs border border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-ink-muted absolute left-4 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Tìm kiếm tên danh mục, mô tả..."
+            className="w-full h-11 pl-11 pr-4 bg-surface-soft border border-transparent focus:border-brand/30 focus:bg-white rounded-full text-sm text-ink placeholder:text-ink-muted focus:outline-none transition"
+          />
+        </div>
+
+        <select
+          value={selectedGroupFilter}
+          onChange={(e) => setSelectedGroupFilter(e.target.value)}
+          className="h-11 px-4 bg-surface-soft rounded-full text-sm font-semibold text-ink focus:outline-none cursor-pointer"
+        >
+          <option value="">Tất cả nhóm danh mục</option>
+          {treeData.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.ten_nhom}
+            </option>
+          ))}
+        </select>
+
+        <button
+          type="button"
+          onClick={fetchTree}
+          title="Tải lại danh sách"
+          className="w-11 h-11 rounded-full bg-surface-soft hover:bg-surface-muted text-brand flex items-center justify-center transition cursor-pointer shrink-0 self-end sm:self-auto"
+        >
+          <RefreshCw className="w-4 h-4" />
+        </button>
       </div>
 
       {/* Category Tree View (UI_29) */}
       {loading ? (
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-44 rounded-3xl bg-slate-100 animate-pulse border border-slate-200" />
+            <div key={i} className="h-44 rounded-2xl bg-slate-100 animate-pulse border border-slate-200" />
           ))}
         </div>
-      ) : treeData.length === 0 ? (
-        <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-12 text-center">
+      ) : filteredTree.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
           <FolderOpen className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-          <h3 className="text-base font-bold text-slate-800">Chưa có danh mục nào</h3>
-          <p className="text-sm text-slate-500 mt-1">Bấm nút "Thêm nhóm danh mục" để bắt đầu tạo cây danh mục 2 cấp.</p>
+          <h3 className="text-base font-bold text-slate-800">Chưa có danh mục phù hợp</h3>
+          <p className="text-sm text-slate-500 mt-1">
+            Thử thay đổi từ khóa tìm kiếm hoặc bấm nút "Thêm nhóm danh mục" để tạo mới.
+          </p>
         </div>
       ) : (
         <div className="space-y-5">
-          {treeData.map((group) => {
+          {filteredTree.map((group, groupIdx) => {
             const isFull = group.so_luong_muc_con >= 10;
             const pct = (group.so_luong_muc_con / 10) * 100;
 
             return (
               <div
                 key={group.id}
-                className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden transition hover:border-slate-300"
+                className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden transition hover:border-brand/25"
               >
                 {/* Group Header (Cấp 1) */}
-                <div className="p-5 sm:p-6 bg-gradient-to-r from-slate-50/80 via-white to-teal-50/20 border-b border-slate-100 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                  <div className="flex items-start sm:items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-teal-600/10 text-teal-700 flex items-center justify-center shrink-0 border border-teal-200/50">
-                      <Layers className="w-5 h-5" />
+                <div className="p-5 bg-surface-soft/70 border-b border-slate-100 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                  <div className="flex items-start sm:items-center gap-3.5">
+                    <div className="w-11 h-11 rounded-2xl bg-brand-light/15 text-brand flex items-center justify-center shrink-0 font-bold text-sm">
+                      {String(groupIdx + 1).padStart(2, '0')}
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <h2 className="text-base font-bold text-slate-900">{group.ten_nhom}</h2>
-                        <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-base sm:text-lg font-bold text-ink">{group.ten_nhom}</h2>
+                        <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-white text-brand font-semibold">
                           ID #{group.id}
                         </span>
                       </div>
                       {group.mo_ta && (
-                        <p className="text-xs text-slate-500 mt-0.5">{group.mo_ta}</p>
+                        <p className="text-xs text-ink-muted mt-0.5">{group.mo_ta}</p>
                       )}
                     </div>
                   </div>
 
                   {/* Progress & Actions */}
-                  <div className="flex items-center gap-4 sm:gap-6 self-end md:self-auto">
+                  <div className="flex items-center gap-4 sm:gap-5 self-end md:self-auto">
                     {/* Capacity Indicator (PB15 constraint: max 10 subcategories) */}
                     <div className="w-36 text-right">
                       <div className="flex justify-between items-center text-xs font-semibold mb-1">
-                        <span className="text-slate-500 text-[11px]">Sức chứa mục con</span>
-                        <span className={isFull ? 'text-amber-600 font-bold' : 'text-teal-700'}>
+                        <span className="text-ink-muted text-[11px]">Sức chứa mục con</span>
+                        <span className={isFull ? 'text-amber-600 font-bold' : 'text-brand'}>
                           {group.so_luong_muc_con}/10
                         </span>
                       </div>
-                      <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="w-full h-2 bg-white rounded-full overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all duration-300 ${
-                            isFull ? 'bg-amber-500' : 'bg-teal-600'
+                            isFull ? 'bg-amber-500' : 'bg-brand'
                           }`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 border-l border-slate-200 pl-4">
+                    <div className="flex items-center gap-1.5 border-l border-slate-200/80 pl-4">
                       <button
                         onClick={() => handleOpenCreateCategory(group.id)}
                         disabled={isFull}
-                        className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-teal-50 text-teal-700 hover:bg-teal-100 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1"
+                        className="px-3.5 py-2 rounded-full text-xs font-semibold bg-white text-brand hover:bg-brand hover:text-white transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1 shadow-2xs"
                         title={isFull ? 'Đã đạt tối đa 10 mục con' : 'Thêm mục con vào nhóm này'}
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -293,7 +431,7 @@ export default function AdminCategoriesPage() {
 
                       <button
                         onClick={() => handleOpenEditGroup(group)}
-                        className="p-1.5 rounded-xl text-slate-500 hover:text-teal-700 hover:bg-slate-100 transition cursor-pointer"
+                        className="w-9 h-9 rounded-full bg-white text-ink-muted hover:text-brand hover:bg-surface-muted flex items-center justify-center transition cursor-pointer shadow-2xs"
                         title="Chỉnh sửa nhóm"
                       >
                         <Edit2 className="w-4 h-4" />
@@ -308,7 +446,7 @@ export default function AdminCategoriesPage() {
                             name: group.ten_nhom,
                           })
                         }
-                        className="p-1.5 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer"
+                        className="w-9 h-9 rounded-full bg-white text-slate-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition cursor-pointer shadow-2xs"
                         title="Xóa nhóm"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -318,9 +456,9 @@ export default function AdminCategoriesPage() {
                 </div>
 
                 {/* Subcategories Grid (Cấp 2) */}
-                <div className="p-5 sm:p-6 bg-white">
+                <div className="p-5 bg-white">
                   {group.danh_mucs.length === 0 ? (
-                    <div className="text-center py-6 text-xs text-slate-400 border border-dashed border-slate-100 rounded-2xl">
+                    <div className="text-center py-6 text-xs text-slate-400 border border-dashed border-slate-200 rounded-2xl">
                       Nhóm này chưa có danh mục con nào. Bấm nút "+ Thêm mục con" để thêm.
                     </div>
                   ) : (
@@ -328,33 +466,33 @@ export default function AdminCategoriesPage() {
                       {group.danh_mucs.map((cat) => (
                         <div
                           key={cat.id}
-                          className="group relative p-3.5 rounded-2xl border border-slate-100 hover:border-teal-200 hover:bg-teal-50/20 bg-slate-50/40 transition flex items-center justify-between"
+                          className="group relative p-3.5 rounded-2xl border border-transparent hover:border-brand/30 bg-surface-soft/65 hover:bg-surface-muted/70 transition flex items-center justify-between gap-2"
                         >
-                          <div className="min-w-0 pr-2">
-                            <div className="flex items-center gap-1.5">
-                              <span className="w-1.5 h-1.5 rounded-full bg-teal-500 shrink-0" />
-                              <span className="text-sm font-bold text-slate-800 truncate">
+                          <div className="min-w-0 pr-1">
+                            <div className="flex items-center gap-2">
+                              <span className="w-2 h-2 rounded-full bg-brand-light shrink-0" />
+                              <span className="text-sm font-bold text-ink truncate">
                                 {cat.ten_danh_muc}
                               </span>
                             </div>
-                            <div className="flex items-center gap-2 mt-1 pl-3 text-[11px] text-slate-500">
-                              <span className="flex items-center gap-0.5 text-slate-600 font-medium">
-                                <MapPin className="w-3 h-3 text-teal-600" />
-                                {cat.so_dia_diem} địa điểm
+                            <div className="flex items-center gap-2 mt-1.5 pl-4 text-xs text-ink-muted">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white text-ink font-semibold text-[11px]">
+                                <MapPin className="w-3 h-3 text-brand" />
+                                {cat.so_dia_diem} điểm
                               </span>
                               {cat.mo_ta && (
-                                <span className="truncate max-w-[140px] text-slate-400">
-                                  • {cat.mo_ta}
+                                <span className="truncate max-w-[130px] text-[11px] text-ink-muted">
+                                  {cat.mo_ta}
                                 </span>
                               )}
                             </div>
                           </div>
 
                           {/* Item actions */}
-                          <div className="flex items-center gap-1 shrink-0 opacity-80 group-hover:opacity-100 transition">
+                          <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               onClick={() => handleOpenEditCategory(cat)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-teal-700 hover:bg-white transition cursor-pointer"
+                              className="w-8 h-8 rounded-full bg-white text-ink-muted hover:text-brand transition cursor-pointer flex items-center justify-center shadow-2xs"
                               title="Sửa mục con"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
@@ -368,7 +506,7 @@ export default function AdminCategoriesPage() {
                                   name: cat.ten_danh_muc,
                                 })
                               }
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-white transition cursor-pointer"
+                              className="w-8 h-8 rounded-full bg-white text-slate-400 hover:text-red-600 transition cursor-pointer flex items-center justify-center shadow-2xs"
                               title="Xóa mục con"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -405,7 +543,7 @@ export default function AdminCategoriesPage() {
 
             <form onSubmit={handleSaveGroup} className="mt-5 space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1.5">
                   Tên nhóm danh mục <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -414,12 +552,12 @@ export default function AdminCategoriesPage() {
                   value={groupForm.ten_nhom}
                   onChange={(e) => setGroupForm({ ...groupForm, ten_nhom: e.target.value })}
                   placeholder="Nhập tên nhóm danh mục"
-                  className="w-full px-4 py-2.5 bg-slate-50 hover:bg-white hover:border-slate-300 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
+                  className="w-full px-4 py-2.5 bg-surface-soft hover:bg-white hover:border-slate-300 border border-slate-200 rounded-xl text-sm text-ink focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1.5">
                   Mô tả nhóm (Tùy chọn)
                 </label>
                 <textarea
@@ -427,7 +565,7 @@ export default function AdminCategoriesPage() {
                   value={groupForm.mo_ta}
                   onChange={(e) => setGroupForm({ ...groupForm, mo_ta: e.target.value })}
                   placeholder="Nhập mô tả..."
-                  className="w-full px-4 py-2.5 bg-slate-50 hover:bg-white hover:border-slate-300 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
+                  className="w-full px-4 py-2.5 bg-surface-soft hover:bg-white hover:border-slate-300 border border-slate-200 rounded-xl text-sm text-ink focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition"
                 />
               </div>
 
@@ -435,14 +573,14 @@ export default function AdminCategoriesPage() {
                 <button
                   type="button"
                   onClick={() => setGroupModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                  className="px-4 py-2.5 rounded-full text-xs font-semibold text-ink-muted hover:bg-surface-soft transition cursor-pointer"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-md shadow-teal-600/20 transition disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2.5 bg-brand hover:bg-brand-hover text-white text-xs font-bold rounded-full shadow-md shadow-brand/20 transition disabled:opacity-50 cursor-pointer"
                 >
                   {submitting ? 'Đang lưu...' : groupForm.id ? 'Cập nhật nhóm' : 'Tạo nhóm mới'}
                 </button>
@@ -472,7 +610,7 @@ export default function AdminCategoriesPage() {
 
             <form onSubmit={handleSaveCategory} className="mt-5 space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1.5">
                   Nhóm danh mục cha <span className="text-red-500">*</span>
                 </label>
                 <select
@@ -481,7 +619,7 @@ export default function AdminCategoriesPage() {
                   onChange={(e) =>
                     setCategoryForm({ ...categoryForm, nhom_danh_muc_id: e.target.value })
                   }
-                  className="w-full px-4 py-2.5 bg-slate-50 hover:bg-white hover:border-slate-300 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
+                  className="w-full px-4 py-2.5 bg-surface-soft hover:bg-white hover:border-slate-300 border border-slate-200 rounded-xl text-sm text-ink focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition"
                 >
                   <option value="">-- Chọn nhóm danh mục --</option>
                   {treeData.map((g) => (
@@ -497,7 +635,7 @@ export default function AdminCategoriesPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1.5">
                   Tên danh mục con <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -508,12 +646,12 @@ export default function AdminCategoriesPage() {
                     setCategoryForm({ ...categoryForm, ten_danh_muc: e.target.value })
                   }
                   placeholder="Nhập tên danh mục"
-                  className="w-full px-4 py-2.5 bg-slate-50 hover:bg-white hover:border-slate-300 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
+                  className="w-full px-4 py-2.5 bg-surface-soft hover:bg-white hover:border-slate-300 border border-slate-200 rounded-xl text-sm text-ink focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1.5">
                   Mô tả danh mục con (Tùy chọn)
                 </label>
                 <textarea
@@ -523,7 +661,7 @@ export default function AdminCategoriesPage() {
                     setCategoryForm({ ...categoryForm, mo_ta: e.target.value })
                   }
                   placeholder="Nhập mô tả..."
-                  className="w-full px-4 py-2.5 bg-slate-50 hover:bg-white hover:border-slate-300 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
+                  className="w-full px-4 py-2.5 bg-surface-soft hover:bg-white hover:border-slate-300 border border-slate-200 rounded-xl text-sm text-ink focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition"
                 />
               </div>
 
@@ -531,14 +669,14 @@ export default function AdminCategoriesPage() {
                 <button
                   type="button"
                   onClick={() => setCategoryModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                  className="px-4 py-2.5 rounded-full text-xs font-semibold text-ink-muted hover:bg-surface-soft transition cursor-pointer"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-xl shadow-md shadow-teal-600/20 transition disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2.5 bg-brand hover:bg-brand-hover text-white text-xs font-bold rounded-full shadow-md shadow-brand/20 transition disabled:opacity-50 cursor-pointer"
                 >
                   {submitting ? 'Đang lưu...' : categoryForm.id ? 'Cập nhật mục con' : 'Thêm mục con'}
                 </button>

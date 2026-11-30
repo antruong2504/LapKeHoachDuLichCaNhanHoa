@@ -1,18 +1,19 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { 
-  User, 
-  Mail, 
-  Phone, 
-  Lock, 
-  Eye, 
-  EyeOff, 
-  Compass, 
-  CheckCircle2, 
+import {
+  User,
+  Mail,
+  Phone,
+  Eye,
+  EyeOff,
+  Compass,
+  CheckCircle2,
   AlertCircle,
   ArrowRight,
-  ShieldCheck
+  Sparkles,
+  ShieldCheck,
+  Plane,
 } from 'lucide-react';
 
 export default function RegisterPage() {
@@ -28,13 +29,13 @@ export default function RegisterPage() {
     xac_nhan_mat_khau: '',
   });
 
+  const [agreeTerms, setAgreeTerms] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
 
-  // Password rules validation check
   const passwordCriteria = {
     hasMinLen: form.mat_khau.length >= 8,
     hasUpper: /[A-Z]/.test(form.mat_khau),
@@ -55,7 +56,6 @@ export default function RegisterPage() {
     e.preventDefault();
     setError('');
 
-    // Client-side validations
     if (!form.ten_dang_nhap.trim() || !form.ho_ten.trim() || !form.email.trim() || !form.so_dien_thoai.trim()) {
       setError('Vui lòng điền đầy đủ các trường thông tin bắt buộc.');
       return;
@@ -73,6 +73,11 @@ export default function RegisterPage() {
 
     if (!isConfirmMatch) {
       setError('Mật khẩu xác nhận không khớp. Vui lòng kiểm tra lại.');
+      return;
+    }
+
+    if (!agreeTerms) {
+      setError('Vui lòng đồng ý với Điều khoản dịch vụ và Chính sách bảo mật.');
       return;
     }
 
@@ -103,252 +108,250 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-teal-50/30 to-emerald-50/20 py-12 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
-      <div className="w-full max-w-xl">
-        {/* Brand Header */}
-        <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-2 group mb-3">
-            <div className="w-12 h-12 rounded-2xl bg-teal-600 flex items-center justify-center text-white shadow-lg shadow-teal-600/30 group-hover:scale-105 transition">
-              <Compass className="w-7 h-7" />
+    <div className="min-h-content bg-surface relative overflow-hidden py-10 px-4 sm:px-6 flex items-center justify-center">
+      <div className="pointer-events-none absolute -top-24 left-1/4 w-96 h-96 rounded-full bg-brand-glow/20 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-24 right-1/4 w-80 h-80 rounded-full bg-accent-soft/25 blur-3xl" />
+      <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-xl shadow-slate-200/60 border border-slate-100 overflow-hidden grid grid-cols-1 md:grid-cols-12">
+        {/* Left Brand Panel (UI_01) */}
+        <div className="md:col-span-5 bg-gradient-to-br from-brand via-brand to-brand-hover text-white p-8 flex flex-col justify-between relative overflow-hidden">
+          <div className="pointer-events-none absolute -bottom-16 -right-16 w-56 h-56 rounded-full bg-white/10" />
+          <div>
+            <Link to="/" className="inline-flex items-center gap-2">
+              <div className="w-8 h-8 rounded-full bg-white text-brand flex items-center justify-center shadow-sm">
+                <Compass className="w-4 h-4" />
+              </div>
+              <span className="text-lg font-extrabold tracking-tight">TripMate</span>
+            </Link>
+          </div>
+
+          <div className="my-8 text-center">
+            <div className="w-36 h-36 mx-auto rounded-full bg-white/10 backdrop-blur-xs border border-white/15 flex items-center justify-center mb-6">
+              <div className="w-16 h-16 rounded-2xl bg-white text-brand flex items-center justify-center shadow-lg">
+                <Plane className="w-8 h-8" />
+              </div>
             </div>
-            <span className="text-2xl font-black text-slate-900 tracking-tight">
-              Trip<span className="text-teal-600">Mate</span>
-            </span>
-          </Link>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-            Tạo tài khoản mới
-          </h1>
-          <p className="mt-2 text-sm text-slate-600">
-            Bắt đầu khám phá và lên lịch trình du lịch thông minh cùng trợ lý AI
-          </p>
+            <h2 className="text-2xl font-extrabold leading-snug">
+              Lên kế hoạch du lịch cùng AI
+            </h2>
+            <p className="mt-3 text-xs sm:text-sm text-white/85 leading-relaxed">
+              Khám phá hàng ngàn điểm đến tuyệt đẹp khắp Việt Nam với lịch trình thông minh, cá nhân hoá từng trải nghiệm.
+            </p>
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/15 backdrop-blur-xs text-xs font-medium">
+              <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span>Gợi ý AI chuẩn xác</span>
+            </div>
+            <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-white/15 backdrop-blur-xs text-xs font-medium">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+              <span>100% Miễn phí</span>
+            </div>
+          </div>
         </div>
 
-        {/* Form Card */}
-        <div className="bg-white rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-100 p-6 sm:p-10">
+        {/* Right Form Panel */}
+        <div className="md:col-span-7 p-7 sm:p-10">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-brand mb-1">
+            <Plane className="w-3.5 h-3.5" />
+            <span>CHÀO MỪNG BẠN MỚI</span>
+          </div>
+          <h1 className="text-2xl font-extrabold text-ink">Tạo tài khoản</h1>
+          <p className="mt-1 text-xs sm:text-sm text-ink-muted">
+            Bắt đầu hành trình khám phá cùng TripMate ngay hôm nay
+          </p>
+
           {error && (
-            <div className="mb-6 rounded-2xl bg-red-50 border border-red-200 p-4 text-sm text-red-700 flex items-start gap-3 animate-shake">
-              <AlertCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold">Đăng ký không thành công</p>
-                <p className="mt-0.5">{error}</p>
-              </div>
+            <div className="mt-4 rounded-2xl bg-red-50 border border-red-200 p-3.5 text-xs sm:text-sm text-red-700 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
+              <span>{error}</span>
             </div>
           )}
 
           {successMsg && (
-            <div className="mb-6 rounded-2xl bg-teal-50 border border-teal-200 p-4 text-sm text-teal-800 flex items-center gap-3">
-              <CheckCircle2 className="w-5 h-5 text-teal-600 shrink-0" />
-              <p className="font-medium">{successMsg}</p>
+            <div className="mt-4 rounded-2xl bg-surface-soft border border-brand/25 p-3.5 text-xs sm:text-sm text-brand flex items-center gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-brand shrink-0" />
+              <span className="font-medium">{successMsg}</span>
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Tên đăng nhập & Họ tên */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                  Tên đăng nhập <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <User className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    name="ten_dang_nhap"
-                    required
-                    value={form.ten_dang_nhap}
-                    onChange={handleChange}
-                    placeholder="Tên đăng nhập"
-                    className="w-full pl-11 pr-4 py-3 bg-slate-50 hover:bg-white hover:border-slate-300 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition duration-150"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                  Họ và tên <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <User className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    name="ho_ten"
-                    required
-                    value={form.ho_ten}
-                    onChange={handleChange}
-                    placeholder="Họ và tên"
-                    className="w-full pl-11 pr-4 py-3 bg-slate-50 hover:bg-white hover:border-slate-300 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition duration-150"
-                  />
-                </div>
+          <form onSubmit={handleSubmit} className="mt-5 space-y-3">
+            {/* Họ và tên */}
+            <div className="bg-surface-soft rounded-xl px-3.5 py-2 border border-transparent focus-within:border-brand focus-within:bg-white transition">
+              <label className="block text-[10px] font-semibold text-ink-muted">Họ và tên *</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  name="ho_ten"
+                  required
+                  value={form.ho_ten}
+                  onChange={handleChange}
+                  placeholder="Nhập họ và tên"
+                  className="w-full bg-transparent text-sm font-medium text-ink placeholder:text-slate-400 focus:outline-none"
+                />
+                <User className="w-4 h-4 text-slate-400 shrink-0" />
               </div>
             </div>
 
-            {/* Email & Số điện thoại */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                  Email <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <Mail className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="email"
-                    name="email"
-                    required
-                    value={form.email}
-                    onChange={handleChange}
-                    placeholder="Địa chỉ email"
-                    className="w-full pl-11 pr-4 py-3 bg-slate-50 hover:bg-white hover:border-slate-300 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition duration-150"
-                  />
-                </div>
+            {/* Số điện thoại */}
+            <div className="bg-surface-soft rounded-xl px-3.5 py-2 border border-transparent focus-within:border-brand focus-within:bg-white transition">
+              <label className="block text-[10px] font-semibold text-ink-muted">Số điện thoại *</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="tel"
+                  name="so_dien_thoai"
+                  required
+                  maxLength={10}
+                  value={form.so_dien_thoai}
+                  onChange={handleChange}
+                  placeholder="Nhập số điện thoại"
+                  className="w-full bg-transparent text-sm font-medium text-ink placeholder:text-slate-400 focus:outline-none"
+                />
+                <Phone className="w-4 h-4 text-slate-400 shrink-0" />
               </div>
+            </div>
+            {form.so_dien_thoai && !isPhoneValid && (
+              <p className="text-[11px] text-amber-600 px-1">SĐT phải gồm 10 chữ số và bắt đầu bằng số 0</p>
+            )}
 
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                  Số điện thoại <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <Phone className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="tel"
-                    name="so_dien_thoai"
-                    required
-                    maxLength={10}
-                    value={form.so_dien_thoai}
-                    onChange={handleChange}
-                    placeholder="Số điện thoại"
-                    className={`w-full pl-11 pr-4 py-3 bg-slate-50 hover:bg-white hover:border-slate-300 border rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 transition duration-150 ${
-                      form.so_dien_thoai && !isPhoneValid
-                        ? 'border-amber-400 focus:ring-amber-400/20 focus:border-amber-500'
-                        : 'border-slate-200 focus:ring-teal-500/20 focus:border-teal-500'
-                    }`}
-                  />
-                </div>
-                {form.so_dien_thoai && !isPhoneValid && (
-                  <p className="mt-1 text-xs text-amber-600">
-                    SĐT phải gồm 10 chữ số và bắt đầu bằng số 0
-                  </p>
-                )}
+            {/* Email */}
+            <div className="bg-surface-soft rounded-xl px-3.5 py-2 border border-transparent focus-within:border-brand focus-within:bg-white transition">
+              <label className="block text-[10px] font-semibold text-ink-muted">Email *</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="email"
+                  name="email"
+                  required
+                  value={form.email}
+                  onChange={handleChange}
+                  placeholder="Nhập địa chỉ email"
+                  className="w-full bg-transparent text-sm font-medium text-ink placeholder:text-slate-400 focus:outline-none"
+                />
+                <Mail className="w-4 h-4 text-slate-400 shrink-0" />
               </div>
             </div>
 
-            {/* Mật khẩu & Xác nhận mật khẩu */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                  Mật khẩu <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <Lock className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    name="mat_khau"
-                    required
-                    value={form.mat_khau}
-                    onChange={handleChange}
-                    placeholder="Mật khẩu (tối thiểu 8 ký tự)"
-                    className="w-full pl-11 pr-11 py-3 bg-slate-50 hover:bg-white hover:border-slate-300 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition duration-150"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition"
-                    aria-label="Toggle password visibility"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
-                  Xác nhận mật khẩu <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <Lock className="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    name="xac_nhan_mat_khau"
-                    required
-                    value={form.xac_nhan_mat_khau}
-                    onChange={handleChange}
-                    placeholder="Xác nhận mật khẩu"
-                    className={`w-full pl-11 pr-11 py-3 bg-slate-50 hover:bg-white hover:border-slate-300 border rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 transition duration-150 ${
-                      form.xac_nhan_mat_khau && !isConfirmMatch
-                        ? 'border-red-300 focus:ring-red-400/20 focus:border-red-500'
-                        : 'border-slate-200 focus:ring-teal-500/20 focus:border-teal-500'
-                    }`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition"
-                    aria-label="Toggle confirm password visibility"
-                  >
-                    {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-                {form.xac_nhan_mat_khau && !isConfirmMatch && (
-                  <p className="mt-1 text-xs text-red-500">
-                    Mật khẩu xác nhận không khớp
-                  </p>
-                )}
+            {/* Tên đăng nhập */}
+            <div className="bg-surface-soft rounded-xl px-3.5 py-2 border border-transparent focus-within:border-brand focus-within:bg-white transition">
+              <label className="block text-[10px] font-semibold text-ink-muted">Tên đăng nhập *</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  name="ten_dang_nhap"
+                  required
+                  value={form.ten_dang_nhap}
+                  onChange={handleChange}
+                  placeholder="Nhập tên đăng nhập"
+                  className="w-full bg-transparent text-sm font-medium text-ink placeholder:text-slate-400 focus:outline-none"
+                />
+                <User className="w-4 h-4 text-slate-400 shrink-0" />
               </div>
             </div>
 
-            {/* Checklist tiêu chí mật khẩu chuẩn PB01 */}
-            <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-100 space-y-2 text-xs">
-              <div className="flex items-center gap-1.5 text-slate-600 font-semibold mb-1">
-                <ShieldCheck className="w-4 h-4 text-teal-600" />
-                <span>Tiêu chuẩn mật khẩu an toàn:</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-slate-500">
-                <div className={`flex items-center gap-1.5 ${passwordCriteria.hasMinLen ? 'text-teal-700 font-medium' : ''}`}>
-                  <CheckCircle2 className={`w-3.5 h-3.5 ${passwordCriteria.hasMinLen ? 'text-teal-600' : 'text-slate-300'}`} />
-                  <span>Ít nhất 8 ký tự</span>
-                </div>
-                <div className={`flex items-center gap-1.5 ${passwordCriteria.hasUpper ? 'text-teal-700 font-medium' : ''}`}>
-                  <CheckCircle2 className={`w-3.5 h-3.5 ${passwordCriteria.hasUpper ? 'text-teal-600' : 'text-slate-300'}`} />
-                  <span>Ít nhất 1 chữ in hoa</span>
-                </div>
-                <div className={`flex items-center gap-1.5 ${passwordCriteria.hasNumber ? 'text-teal-700 font-medium' : ''}`}>
-                  <CheckCircle2 className={`w-3.5 h-3.5 ${passwordCriteria.hasNumber ? 'text-teal-600' : 'text-slate-300'}`} />
-                  <span>Ít nhất 1 chữ số</span>
-                </div>
-                <div className={`flex items-center gap-1.5 ${passwordCriteria.hasSpecial ? 'text-teal-700 font-medium' : ''}`}>
-                  <CheckCircle2 className={`w-3.5 h-3.5 ${passwordCriteria.hasSpecial ? 'text-teal-600' : 'text-slate-300'}`} />
-                  <span>Ít nhất 1 ký tự đặc biệt</span>
-                </div>
+            {/* Mật khẩu */}
+            <div className="bg-surface-soft rounded-xl px-3.5 py-2 border border-transparent focus-within:border-brand focus-within:bg-white transition">
+              <label className="block text-[10px] font-semibold text-ink-muted">Mật khẩu *</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  name="mat_khau"
+                  required
+                  value={form.mat_khau}
+                  onChange={handleChange}
+                  placeholder="Tối thiểu 8 ký tự (Hoa, số, ký tự đặc biệt)"
+                  className="w-full bg-transparent text-sm font-medium text-ink placeholder:text-slate-400 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="text-slate-400 hover:text-ink cursor-pointer"
+                  aria-label="Hiện/ẩn mật khẩu"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 
-            {/* Submit Button */}
+            {form.mat_khau && (
+              <div className="grid grid-cols-2 gap-1.5 px-1 text-[11px]">
+                <span className={passwordCriteria.hasMinLen ? 'text-brand font-medium' : 'text-slate-400'}>
+                  ✓ Tối thiểu 8 ký tự
+                </span>
+                <span className={passwordCriteria.hasUpper ? 'text-brand font-medium' : 'text-slate-400'}>
+                  ✓ Có chữ in hoa
+                </span>
+                <span className={passwordCriteria.hasNumber ? 'text-brand font-medium' : 'text-slate-400'}>
+                  ✓ Có chữ số (0-9)
+                </span>
+                <span className={passwordCriteria.hasSpecial ? 'text-brand font-medium' : 'text-slate-400'}>
+                  ✓ Có ký tự đặc biệt
+                </span>
+              </div>
+            )}
+
+            {/* Xác nhận mật khẩu */}
+            <div className="bg-surface-soft rounded-xl px-3.5 py-2 border border-transparent focus-within:border-brand focus-within:bg-white transition">
+              <label className="block text-[10px] font-semibold text-ink-muted">Xác nhận mật khẩu *</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  name="xac_nhan_mat_khau"
+                  required
+                  value={form.xac_nhan_mat_khau}
+                  onChange={handleChange}
+                  placeholder="Nhập lại mật khẩu"
+                  className="w-full bg-transparent text-sm font-medium text-ink placeholder:text-slate-400 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="text-slate-400 hover:text-ink cursor-pointer"
+                  aria-label="Hiện/ẩn mật khẩu xác nhận"
+                >
+                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Checkbox Điều khoản */}
+            <label className="flex items-start gap-2.5 pt-1 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={agreeTerms}
+                onChange={(e) => setAgreeTerms(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded accent-brand"
+              />
+              <span className="text-xs text-ink-muted leading-relaxed">
+                Tôi đồng ý với <span className="font-semibold text-brand">Điều khoản dịch vụ</span> và{' '}
+                <span className="font-semibold text-brand">Chính sách bảo mật</span> của TripMate
+              </span>
+            </label>
+
+            {/* Nút Đăng ký pill */}
             <button
               type="submit"
               disabled={loading}
-              className="w-full mt-2 py-3.5 px-4 bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold rounded-xl shadow-lg shadow-teal-600/25 flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="w-full mt-2 py-3.5 px-5 bg-brand hover:bg-brand-hover text-white text-sm font-semibold rounded-full shadow-md shadow-brand/20 flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer"
             >
               {loading ? (
                 <>
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  <span>Đang xử lý đăng ký...</span>
+                  <span>Đang tạo tài khoản...</span>
                 </>
               ) : (
                 <>
-                  <span>Đăng ký tài khoản TripMate</span>
+                  <span>Đăng ký</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}
             </button>
           </form>
 
-          {/* Footer Navigation */}
-          <div className="mt-8 pt-6 border-t border-slate-100 text-center">
-            <p className="text-sm text-slate-600">
-              Bạn đã có tài khoản?{' '}
-              <Link to="/login" className="font-bold text-teal-600 hover:text-teal-700 underline underline-offset-4 transition">
-                Đăng nhập ngay
-              </Link>
-            </p>
+          <div className="mt-5 text-center text-xs text-ink-muted">
+            Đã có tài khoản?{' '}
+            <Link to="/login" className="font-bold text-brand hover:text-brand-hover transition">
+              Đăng nhập ngay →
+            </Link>
           </div>
         </div>
       </div>

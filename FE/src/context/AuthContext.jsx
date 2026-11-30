@@ -79,10 +79,18 @@ export const AuthProvider = ({ children }) => {
     disconnectSocket();
   };
 
+  const updateUser = (partialUser) => {
+    setUser((prev) => {
+      const next = { ...(prev || {}), ...partialUser };
+      localStorage.setItem('user', JSON.stringify(next));
+      return next;
+    });
+  };
+
   const isAdmin = user?.vai_tro === 'admin';
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, logout, isAdmin }}>
+    <AuthContext.Provider value={{ user, token, loading, login, register, logout, updateUser, isAdmin }}>
       {children}
     </AuthContext.Provider>
   );

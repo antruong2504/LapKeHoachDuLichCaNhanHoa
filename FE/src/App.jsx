@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import GuestLayout from './layouts/GuestLayout';
 import AdminLayout from './layouts/AdminLayout';
+import ToastContainer from './components/ToastContainer';
 
 // Core Public Pages (eager load for instant first paint)
 import HomePage from './pages/HomePage';
@@ -34,7 +35,7 @@ const AdminDashboardPage = lazy(() => import('./pages/admin/AdminDashboardPage')
 
 const PageLoader = () => (
   <div className="min-h-[60vh] flex items-center justify-center">
-    <div className="w-9 h-9 border-4 border-teal-600 border-t-transparent rounded-full animate-spin" />
+    <div className="w-9 h-9 border-4 border-brand border-t-transparent rounded-full animate-spin" />
   </div>
 );
 
@@ -42,6 +43,7 @@ function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <ToastContainer />
         <Suspense fallback={<PageLoader />}>
           <Routes>
           {/* Main User & Guest Layout (UI_01 - UI_25) */}
@@ -59,7 +61,7 @@ function App() {
             <Route path="/destinations/:id" element={<DestinationDetailPage />} />
             {/* Sprint 2: PB06 Trang Bản đồ & Lộ trình OSRM/TSP (UI_07, UI_12) */}
             <Route path="/map" element={<MapRoutePage />} />
-            {/* Sprint 2: PB07 Trang Dự báo thời tiết 5 ngày (UI_06, UI_11) */}
+            {/* Sprint 2: PB07 Trang Dự báo thời tiết 7 ngày (UI_06, UI_11) */}
             <Route path="/weather" element={<WeatherPage />} />
             {/* Sprint 2: PB08 Tạo lịch trình du lịch bằng Gemini AI (UI_17, UI_18) */}
             <Route path="/trips/ai-create" element={<TripPlannerPage />} />

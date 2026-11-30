@@ -1,109 +1,208 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Compass, Mail, Phone, MapPin, Heart } from 'lucide-react';
+import { Compass, X, ShieldCheck, FileText } from 'lucide-react';
+
+const LEGAL_CONTENT = {
+  terms: {
+    title: 'Điều khoản sử dụng',
+    icon: FileText,
+    updatedAt: 'Cập nhật: 11/2026',
+    sections: [
+      {
+        heading: '1. Phạm vi dịch vụ',
+        body: 'TripMate cung cấp nền tảng gợi ý địa điểm du lịch, dự báo thời tiết, tối ưu lộ trình bản đồ và lập kế hoạch lịch trình cá nhân hóa ứng dụng AI cùng công cụ chia sẻ cộng đồng.',
+      },
+      {
+        heading: '2. Trách nhiệm tài khoản & nội dung',
+        body: 'Người dùng chịu trách nhiệm bảo mật thông tin đăng nhập và đảm bảo nội dung cẩm nang, đánh giá, tin nhắn nhóm tuân thủ quy định pháp luật, không đăng tải thông tin sai sự thật hoặc vi phạm bản quyền.',
+      },
+      {
+        heading: '3. Tính chất tham khảo của gợi ý AI & chi phí',
+        body: 'Lộ trình, thời gian di chuyển và mức chi phí dự kiến do AI hoặc hệ thống ước tính chỉ mang tính tham khảo. Bạn nên kiểm tra lại giờ mở cửa và giá vé thực tế trước chuyến đi.',
+      },
+    ],
+  },
+  privacy: {
+    title: 'Chính sách bảo mật',
+    icon: ShieldCheck,
+    updatedAt: 'Cập nhật: 11/2026',
+    sections: [
+      {
+        heading: '1. Dữ liệu thu thập',
+        body: 'TripMate chỉ thu thập các thông tin cần thiết để vận hành tài khoản và cá nhân hóa trải nghiệm gồm: họ tên, email, số điện thoại, ảnh đại diện, lịch trình và địa điểm yêu thích bạn tự lưu.',
+      },
+      {
+        heading: '2. Bảo mật & sử dụng thông tin',
+        body: 'Mật khẩu được mã hóa một chiều (bcrypt) trước khi lưu trữ. Chúng tôi không bán hoặc chia sẻ thông tin cá nhân của bạn cho bên thứ ba ngoài phạm vi vận hành tính năng bạn chủ động sử dụng.',
+      },
+      {
+        heading: '3. Quyền của người dùng',
+        body: 'Bạn có thể chỉnh sửa thông tin hồ sơ, xóa lịch trình hoặc liên hệ bộ phận hỗ trợ qua email support@tripmate.vn (Hotline: 1900 6868) để được giải đáp các vấn đề liên quan đến dữ liệu cá nhân.',
+      },
+    ],
+  },
+};
 
 const Footer = () => {
+  const [legalModal, setLegalModal] = useState(null); // 'terms' | 'privacy' | null
+  const activeDoc = legalModal ? LEGAL_CONTENT[legalModal] : null;
+  const ActiveIcon = activeDoc?.icon;
   return (
-    <footer className="bg-slate-900 text-slate-400 pt-16 pb-12 border-t border-slate-800">
+    <footer className="bg-white text-slate-600 pt-14 pb-8 border-t border-slate-200/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 mb-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 mb-10">
           {/* Cột 1: Giới thiệu TripMate */}
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             <Link to="/" className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-teal-600 flex items-center justify-center text-white">
-                <Compass className="w-6 h-6" />
+              <div className="w-8 h-8 rounded-full bg-brand flex items-center justify-center text-white">
+                <Compass className="w-4 h-4" />
               </div>
-              <span className="text-xl font-bold text-white">TripMate</span>
+              <span className="text-lg font-extrabold text-ink">TripMate</span>
             </Link>
-            <p className="text-sm leading-relaxed text-slate-400">
-              Nền tảng nghiên cứu và phát triển lập kế hoạch du lịch cá nhân hóa ứng dụng AI thông minh. Đồng hành cùng bạn trên mọi nẻo đường Việt Nam.
-            </p>
-            <p className="text-xs text-slate-500">
-              Đồ án Capstone Nhóm 1 • Khoa CNTT • Đại học Duy Tân
+            <p className="text-xs leading-relaxed text-ink-muted max-w-xs">
+              Người bạn đồng hành thông minh, cùng bạn khám phá từng nẻo đường tuyệt tác khắp Việt Nam.
             </p>
           </div>
 
-          {/* Cột 2: Khám phá */}
+          {/* Cột 2: Khám Phá */}
           <div>
-            <h4 className="text-white font-semibold mb-4 text-sm uppercase tracking-wider">Khám phá</h4>
-            <ul className="space-y-2.5 text-sm">
+            <h4 className="text-ink font-bold mb-3.5 text-sm">Khám Phá</h4>
+            <ul className="space-y-2 text-xs text-ink-muted">
               <li>
-                <Link to="/destinations" className="hover:text-teal-400 transition-colors">
+                <Link to="/destinations" className="hover:text-brand transition-colors">
                   Điểm đến nổi bật
                 </Link>
               </li>
               <li>
-                <Link to="/destinations?tinh=Đà Nẵng" className="hover:text-teal-400 transition-colors">
-                  Du lịch Đà Nẵng
+                <Link to="/map" className="hover:text-brand transition-colors">
+                  Bản đồ du lịch tương tác
                 </Link>
               </li>
               <li>
-                <Link to="/destinations?tinh=Quảng Nam" className="hover:text-teal-400 transition-colors">
-                  Phố cổ Hội An
+                <Link to="/weather" className="hover:text-brand transition-colors">
+                  Dự báo thời tiết du lịch
                 </Link>
               </li>
               <li>
-                <Link to="/destinations?tinh=Thừa Thiên Huế" className="hover:text-teal-400 transition-colors">
-                  Cố đô Huế
+                <Link to="/guides" className="hover:text-brand transition-colors">
+                  Kinh nghiệm &amp; Ẩm thực
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Cột 3: Công cụ du lịch */}
+          {/* Cột 3: Công Cụ */}
           <div>
-            <h4 className="text-white font-semibold mb-4 text-sm uppercase tracking-wider">Công cụ</h4>
-            <ul className="space-y-2.5 text-sm">
+            <h4 className="text-ink font-bold mb-3.5 text-sm">Công Cụ</h4>
+            <ul className="space-y-2 text-xs text-ink-muted">
               <li>
-                <Link to="/trips/ai-create" className="hover:text-teal-400 transition-colors flex items-center gap-1.5">
-                  <span className="text-amber-400">✦</span> Tạo lịch trình bằng AI
+                <Link to="/trips/ai-create" className="hover:text-brand transition-colors">
+                  Lập kế hoạch AI
                 </Link>
               </li>
               <li>
-                <Link to="/map" className="hover:text-teal-400 transition-colors">
-                  Bản đồ & Tối ưu lộ trình
+                <Link to="/my-trips" className="hover:text-brand transition-colors">
+                  Lịch trình của tôi
                 </Link>
               </li>
               <li>
-                <Link to="/weather" className="hover:text-teal-400 transition-colors">
-                  Dự báo thời tiết 5 ngày
-                </Link>
-              </li>
-              <li>
-                <Link to="/guides" className="hover:text-teal-400 transition-colors">
-                  Cẩm nang du lịch cộng đồng
+                <Link to="/destinations" className="hover:text-brand transition-colors">
+                  Tìm kiếm địa điểm
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Cột 4: Liên hệ & Trợ giúp */}
+          {/* Cột 4: Cộng Đồng & Trợ Giúp */}
           <div>
-            <h4 className="text-white font-semibold mb-4 text-sm uppercase tracking-wider">Liên hệ</h4>
-            <ul className="space-y-3 text-sm">
-              <li className="flex items-center gap-2.5">
-                <MapPin className="w-4 h-4 text-teal-400 shrink-0" />
-                <span>Khoa CNTT - Đại học Duy Tân, Đà Nẵng</span>
+            <h4 className="text-ink font-bold mb-3.5 text-sm">Cộng Đồng &amp; Trợ Giúp</h4>
+            <ul className="space-y-2 text-xs text-ink-muted">
+              <li>
+                <Link to="/guides" className="hover:text-brand transition-colors">
+                  Về TripMate
+                </Link>
               </li>
-              <li className="flex items-center gap-2.5">
-                <Mail className="w-4 h-4 text-teal-400 shrink-0" />
-                <span>support@tripmate.vn</span>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setLegalModal('terms')}
+                  className="hover:text-brand transition-colors cursor-pointer text-left"
+                >
+                  Điều khoản sử dụng
+                </button>
               </li>
-              <li className="flex items-center gap-2.5">
-                <Phone className="w-4 h-4 text-teal-400 shrink-0" />
-                <span>1900 6868</span>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setLegalModal('privacy')}
+                  className="hover:text-brand transition-colors cursor-pointer text-left"
+                >
+                  Chính sách bảo mật
+                </button>
+              </li>
+              <li>
+                <span className="text-slate-500">Liên hệ hỗ trợ: support@tripmate.vn</span>
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="pt-8 border-t border-slate-800 text-center text-xs text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-3">
-          <p>© 2026 TripMate. Nền tảng lập kế hoạch du lịch thông minh.</p>
-          <p className="flex items-center gap-1">
-            Đồng hành cùng bạn trên mọi hành trình <Heart className="w-3.5 h-3.5 text-red-500 fill-red-500" />
-          </p>
+        <div className="pt-6 border-t border-slate-100 text-xs text-slate-400 flex flex-col sm:flex-row justify-between items-center gap-3">
+          <p>© 2026 TripMate Vietnam. Mọi quyền được bảo lưu.</p>
+          <p>Thiết kế với cảm hứng từ bờ biển Việt Nam</p>
         </div>
       </div>
+
+      {activeDoc && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setLegalModal(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-100 max-h-[85vh] flex flex-col animate-in fade-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-surface-soft text-brand flex items-center justify-center shrink-0">
+                  {ActiveIcon && <ActiveIcon className="w-5 h-5" />}
+                </div>
+                <div>
+                  <h3 className="text-lg font-extrabold text-ink">{activeDoc.title}</h3>
+                  <p className="text-[11px] text-ink-muted">{activeDoc.updatedAt}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLegalModal(null)}
+                aria-label="Đóng"
+                className="w-8 h-8 rounded-full bg-surface-soft hover:bg-surface-muted text-slate-400 hover:text-ink flex items-center justify-center shrink-0 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-4 overflow-y-auto pr-1 text-xs sm:text-sm text-ink-muted leading-relaxed">
+              {activeDoc.sections.map((sec) => (
+                <div key={sec.heading} className="p-3.5 rounded-2xl bg-surface-soft space-y-1">
+                  <h4 className="font-bold text-ink">{sec.heading}</h4>
+                  <p>{sec.body}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5 pt-3 border-t border-slate-100 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setLegalModal(null)}
+                className="px-5 py-2 rounded-full bg-brand hover:bg-brand-hover text-white text-xs sm:text-sm font-bold transition cursor-pointer"
+              >
+                Đã hiểu
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </footer>
   );
 };

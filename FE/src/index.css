@@ -1,9 +1,29 @@
 @import "tailwindcss";
 
+@theme {
+  --color-surface: #faf8ff;
+  --color-surface-soft: #f2f3ff;
+  --color-surface-muted: #eaedff;
+  --color-surface-tint: #e2e7ff;
+  --color-brand: #006b5f;
+  --color-brand-hover: #005248;
+  --color-brand-light: #14b8a6;
+  --color-brand-glow: #71f8e4;
+  --color-ink: #131b2e;
+  --color-ink-muted: #3c4947;
+  --color-accent: #fdc73a;
+  --color-accent-soft: #ffdf9a;
+  --color-accent-ink: #6f5400;
+  --color-danger: #ba1a1a;
+  --color-danger-soft: #ffdad6;
+}
+
 :root {
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Be Vietnam Pro', system-ui, 'Segoe UI', Roboto, sans-serif;
   font-size: 16px;
   color-scheme: light;
+  color: #131b2e;
+  background-color: #faf8ff;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -11,24 +31,33 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: #f9fafb;
-  color: #0f172a;
+  background-color: #faf8ff;
+  color: #131b2e;
 }
 
 #root {
   min-height: 100vh;
 }
 
+@layer utilities {
+  .min-h-content {
+    min-height: calc(100vh - 4rem);
+  }
+  .h-content {
+    height: calc(100vh - 4rem);
+  }
+}
+
 @layer base {
   input,
   textarea,
   select {
-    color: #0f172a;
+    color: #131b2e;
   }
 
   input::placeholder,
   textarea::placeholder {
-    color: #94a3b8;
+    color: #6c7a77;
     opacity: 1;
   }
 }

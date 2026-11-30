@@ -8,7 +8,7 @@ const GuestLayout = () => {
   const hideFooter = pathname === '/map';
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-800 font-sans antialiased">
+    <div className="min-h-screen flex flex-col bg-surface text-ink font-sans antialiased">
       <Navbar />
       <main className="flex-1">
         <Outlet />

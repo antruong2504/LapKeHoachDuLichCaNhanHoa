@@ -109,6 +109,10 @@ export default function AdminUsersPage() {
     }
   };
 
+  const activeCount = users.filter((u) => u.trang_thai === 'hoat_dong').length;
+  const lockedCount = users.filter((u) => u.trang_thai === 'bi_khoa').length;
+  const adminCount = users.filter((u) => u.vai_tro === 'admin').length;
+
   return (
     <div className="space-y-6">
       {toastMsg && (
@@ -118,60 +122,141 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      {/* Header */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-teal-600 mb-1">
-            <Users className="w-4 h-4" />
-            <span>Quản trị hệ thống</span>
+      {/* Top Navigation & Header (Stitch UI_31) */}
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+          <span>Bảng điều khiển</span>
+          <span>›</span>
+          <span>Quản trị hệ thống</span>
+          <span>›</span>
+          <span className="text-brand">Quản lý tài khoản</span>
+        </div>
+        <h1 className="text-2xl sm:text-[28px] font-bold text-ink tracking-tight">
+          Quản lý tài khoản người dùng
+        </h1>
+        <p className="text-sm text-ink-muted max-w-2xl">
+          Quản lý thông tin {pagination.total} người dùng, phân quyền quản trị và trạng thái hoạt động trên hệ thống TripMate.
+        </p>
+      </div>
+
+      {/* 4 KPI Summary Cards (Stitch UI_31) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white rounded-2xl p-4 shadow-xs border border-slate-100 flex flex-col justify-between gap-4">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                TỔNG NGƯỜI DÙNG
+              </p>
+              <p className="text-2xl sm:text-[28px] font-bold text-ink mt-1">
+                {pagination.total}
+              </p>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-surface-tint text-brand flex items-center justify-center shrink-0">
+              <Users className="w-5 h-5" />
+            </div>
           </div>
-          <h1 className="text-2xl font-black text-slate-900">Quản lý tài khoản người dùng</h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Theo dõi và quản lý trạng thái tài khoản thành viên.
-          </p>
+          <p className="text-xs text-ink-muted">Toàn bộ tài khoản đã đăng ký</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="bg-white rounded-2xl p-4 shadow-xs border border-slate-100 flex flex-col justify-between gap-4">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                ĐANG HOẠT ĐỘNG
+              </p>
+              <p className="text-2xl sm:text-[28px] font-bold text-ink mt-1">{activeCount}</p>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-brand-glow/30 text-[#005048] flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2 text-xs">
+            <span className="px-2 py-0.5 rounded-full bg-brand-glow/40 text-[#005048] font-semibold">
+              Trang hiện tại
+            </span>
+            <span className="text-ink-muted">trạng thái bình thường</span>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-4 shadow-xs border border-slate-100 flex flex-col justify-between gap-4">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                TÀI KHOẢN BỊ KHÓA
+              </p>
+              <p className="text-2xl sm:text-[28px] font-bold text-danger mt-1">
+                {lockedCount}
+              </p>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-danger-soft/40 text-danger flex items-center justify-center shrink-0">
+              <Lock className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 text-xs font-medium text-danger">
+            <span className="w-2 h-2 rounded-full bg-danger" />
+            <span>Theo dõi xử lý vi phạm</span>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-4 shadow-xs border border-slate-100 flex flex-col justify-between gap-4">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                QUẢN TRỊ VIÊN
+              </p>
+              <p className="text-2xl sm:text-[28px] font-bold text-ink mt-1">{adminCount}</p>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-accent-soft/50 text-[#775a00] flex items-center justify-center shrink-0">
+              <ShieldAlert className="w-5 h-5" />
+            </div>
+          </div>
+          <p className="text-xs font-medium text-[#775a00]">Quản trị &amp; điều hành hệ thống</p>
+        </div>
+      </div>
+
+      {/* Search & Filter Controls (Stitch UI_31) */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <form onSubmit={handleSearch} className="flex-1 flex items-center gap-2.5 max-w-xl">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-ink-muted absolute left-4 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Tìm kiếm theo họ tên, email, số điện thoại..."
+              className="w-full h-11 pl-11 pr-4 text-sm bg-surface-soft border border-transparent focus:border-brand/30 focus:bg-white rounded-full text-ink placeholder:text-ink-muted focus:outline-none transition"
+            />
+          </div>
+          <button
+            type="submit"
+            className="h-11 px-6 rounded-full bg-brand hover:bg-brand-hover text-white text-sm font-semibold transition cursor-pointer shrink-0"
+          >
+            Tìm kiếm
+          </button>
+        </form>
+
+        <div className="flex items-center gap-2.5">
           <select
             value={statusFilter}
             onChange={(e) => {
               setPage(1);
               setStatusFilter(e.target.value);
             }}
-            className="px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-500"
+            className="h-11 px-4 text-sm font-semibold bg-surface-soft rounded-full text-ink focus:outline-none cursor-pointer"
           >
             <option value="">Tất cả trạng thái</option>
             <option value="hoat_dong">Đang hoạt động</option>
             <option value="bi_khoa">Đang bị khóa</option>
           </select>
-
-          <form onSubmit={handleSearch} className="flex items-center gap-2">
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Tên, username, email, SĐT..."
-                className="pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-teal-500"
-              />
-            </div>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold transition"
-            >
-              Tìm
-            </button>
-          </form>
         </div>
       </div>
 
-      {/* Table 10 dòng/trang */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      {/* Table 10 dòng/trang (Stitch UI_31) */}
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
         {loading ? (
           <div className="py-16 text-center">
-            <Loader2 className="w-8 h-8 text-teal-600 animate-spin mx-auto mb-2" />
-            <p className="text-xs text-slate-500">Đang tải danh sách tài khoản...</p>
+            <Loader2 className="w-8 h-8 text-brand animate-spin mx-auto mb-2" />
+            <p className="text-xs text-ink-muted">Đang tải danh sách tài khoản...</p>
           </div>
         ) : users.length === 0 ? (
           <div className="py-16 text-center text-sm text-slate-400">
@@ -181,21 +266,21 @@ export default function AdminUsersPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-3.5 px-4">Người dùng</th>
-                  <th className="py-3.5 px-4">Liên hệ</th>
-                  <th className="py-3.5 px-4">Vai trò</th>
-                  <th className="py-3.5 px-4">Trạng thái</th>
-                  <th className="py-3.5 px-4">Thời gian khóa</th>
-                  <th className="py-3.5 px-4 text-right">Thao tác</th>
+                <tr className="bg-surface-soft/60 text-xs font-bold uppercase tracking-wider text-ink-muted">
+                  <th className="py-4 px-5">Thông tin người dùng</th>
+                  <th className="py-4 px-4">Liên hệ</th>
+                  <th className="py-4 px-4">Vai trò / Phân quyền</th>
+                  <th className="py-4 px-4">Trạng thái</th>
+                  <th className="py-4 px-4">Thời gian khóa</th>
+                  <th className="py-4 px-5 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
                 {users.map((u) => {
                   const isLocked = u.trang_thai === 'bi_khoa';
                   return (
-                    <tr key={u.id} className="hover:bg-slate-50/70 transition">
-                      <td className="py-3.5 px-4">
+                    <tr key={u.id} className="hover:bg-surface transition">
+                      <td className="py-4 px-5">
                         <div className="flex items-center gap-3">
                           <img
                             src={
@@ -203,52 +288,62 @@ export default function AdminUsersPage() {
                               'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'
                             }
                             alt={u.ho_ten}
-                            className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                            className="w-10 h-10 rounded-full object-cover shadow-xs shrink-0 bg-surface-muted"
                           />
-                          <div>
-                            <p className="font-bold text-slate-900">{u.ho_ten}</p>
-                            <p className="text-xs text-slate-500">@{u.ten_dang_nhap}</p>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-ink truncate">{u.ho_ten}</p>
+                            <p className="text-xs text-ink-muted truncate">
+                              {u.email} <span className="text-brand font-medium">• #USR-{u.id}</span>
+                            </p>
                           </div>
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4 text-xs text-slate-600">
-                        <p>{u.email}</p>
-                        <p className="text-slate-400 mt-0.5">{u.so_dien_thoai}</p>
+                      <td className="py-4 px-4 text-xs text-ink-muted">
+                        <p className="font-medium text-ink">{u.so_dien_thoai || '---'}</p>
+                        <p className="text-ink-muted mt-0.5">@{u.ten_dang_nhap}</p>
                       </td>
 
-                      <td className="py-3.5 px-4">
+                      <td className="py-4 px-4">
                         <span
-                          className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
+                          className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${
                             u.vai_tro === 'admin'
-                              ? 'bg-indigo-100 text-indigo-800'
-                              : 'bg-slate-100 text-slate-700'
+                              ? 'bg-surface-tint text-brand'
+                              : 'bg-brand-glow/30 text-[#005048]'
                           }`}
                         >
                           {u.vai_tro === 'admin' ? 'Quản trị viên' : 'Khách hàng'}
                         </span>
                       </td>
 
-                      <td className="py-3.5 px-4">
+                      <td className="py-4 px-4">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold ${
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
                             isLocked
-                              ? 'bg-red-100 text-red-700'
-                              : 'bg-emerald-100 text-emerald-700'
+                              ? 'bg-danger-soft/50 text-danger'
+                              : 'bg-brand-glow/20 text-brand'
                           }`}
                         >
-                          {isLocked ? 'Bị khóa' : 'Hoạt động'}
+                          <span
+                            className={`w-2 h-2 rounded-full ${
+                              isLocked ? 'bg-danger' : 'bg-brand-light'
+                            }`}
+                          />
+                          <span>{isLocked ? 'Bị khóa' : 'Đang hoạt động'}</span>
                         </span>
                         {isLocked && u.ly_do_khoa && (
-                          <p className="text-[11px] text-red-600 mt-1 max-w-[200px] truncate" title={u.ly_do_khoa}>
+                          <p
+                            className="text-[11px] text-danger mt-1 max-w-[200px] truncate"
+                            title={u.ly_do_khoa}
+                          >
                             Lý do: {u.ly_do_khoa}
                           </p>
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4 text-xs text-slate-500">
+                      <td className="py-4 px-4 text-xs text-ink-muted">
                         {u.thoi_gian_khoa_vn ? (
-                          <span className="flex items-center gap-1 text-red-600 font-medium">
+                          <span className="inline-flex items-center gap-1 text-danger font-medium">
                             <Clock className="w-3.5 h-3.5" />
                             {u.thoi_gian_khoa_vn}
                           </span>
@@ -257,15 +352,15 @@ export default function AdminUsersPage() {
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-4 px-5 text-right">
                         {u.vai_tro !== 'admin' && (
                           <button
                             type="button"
                             onClick={() => handleOpenModal(u)}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
                               isLocked
-                                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
-                                : 'bg-red-50 text-red-600 hover:bg-red-100 border border-red-200'
+                                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                : 'bg-danger-soft/50 text-danger hover:bg-danger-soft'
                             }`}
                           >
                             {isLocked ? (
@@ -292,7 +387,7 @@ export default function AdminUsersPage() {
 
         {/* Pagination */}
         {pagination.totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <div className="px-5 py-3.5 bg-surface border-t border-slate-100 flex items-center justify-between text-xs text-ink-muted">
             <span>
               Trang {page} / {pagination.totalPages} (Tổng {pagination.total} tài khoản)
             </span>
@@ -301,7 +396,7 @@ export default function AdminUsersPage() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
-                className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50"
+                className="w-8 h-8 rounded-full bg-white border border-slate-200 disabled:opacity-40 hover:border-brand flex items-center justify-center cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -309,7 +404,7 @@ export default function AdminUsersPage() {
                 type="button"
                 disabled={page >= pagination.totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50"
+                className="w-8 h-8 rounded-full bg-white border border-slate-200 disabled:opacity-40 hover:border-brand flex items-center justify-center cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -329,8 +424,8 @@ export default function AdminUsersPage() {
                 <div
                   className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
                     targetUser.trang_thai === 'hoat_dong'
-                      ? 'bg-red-100 text-red-600'
-                      : 'bg-emerald-100 text-emerald-600'
+                      ? 'bg-danger-soft/60 text-danger'
+                      : 'bg-brand-glow/30 text-brand'
                   }`}
                 >
                   {targetUser.trang_thai === 'hoat_dong' ? (
@@ -340,12 +435,12 @@ export default function AdminUsersPage() {
                   )}
                 </div>
                 <div>
-                  <h3 className="text-lg font-black text-slate-900">
+                  <h3 className="text-lg font-bold text-ink">
                     {targetUser.trang_thai === 'hoat_dong'
                       ? 'Khóa tài khoản người dùng'
                       : 'Mở khóa tài khoản người dùng'}
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-ink-muted">
                     {targetUser.ho_ten} (@{targetUser.ten_dang_nhap})
                   </p>
                 </div>
@@ -353,9 +448,9 @@ export default function AdminUsersPage() {
               <button
                 type="button"
                 onClick={() => setTargetUser(null)}
-                className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"
+                className="w-8 h-8 rounded-full bg-surface-soft text-ink-muted hover:text-ink flex items-center justify-center cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -367,7 +462,7 @@ export default function AdminUsersPage() {
               )}
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
                   {targetUser.trang_thai === 'hoat_dong'
                     ? 'Lý do khóa tài khoản (Bắt buộc) *'
                     : 'Ghi chú mở khóa (Tùy chọn)'}
@@ -380,7 +475,7 @@ export default function AdminUsersPage() {
                         key={r}
                         type="button"
                         onClick={() => setModalReason(r)}
-                        className="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-600 transition"
+                        className="text-[11px] px-3 py-1 rounded-full bg-surface-soft hover:bg-danger-soft/50 hover:text-danger text-ink-muted font-medium transition cursor-pointer"
                       >
                         {r}
                       </button>
@@ -396,9 +491,9 @@ export default function AdminUsersPage() {
                   placeholder={
                     targetUser.trang_thai === 'hoat_dong'
                       ? 'Nhập lý do khóa tài khoản...'
-                      : 'Nhập ghi chú xác nhận mở khóa (nếu có)...'
+                      : 'Nhập ghi chú xác nhận mở khóa...'
                   }
-                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-teal-500"
+                  className="w-full px-4 py-3 text-sm bg-surface-soft border border-transparent focus:border-brand/30 focus:bg-white rounded-2xl text-ink focus:outline-none transition"
                 />
               </div>
 
@@ -407,17 +502,17 @@ export default function AdminUsersPage() {
                   type="button"
                   disabled={submitting}
                   onClick={() => setTargetUser(null)}
-                  className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold hover:bg-slate-50"
+                  className="flex-1 py-2.5 rounded-full bg-surface-soft text-ink text-xs sm:text-sm font-semibold hover:bg-surface-muted cursor-pointer"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className={`flex-1 py-2.5 rounded-xl text-white text-xs sm:text-sm font-bold shadow-md disabled:opacity-50 ${
+                  className={`flex-1 py-2.5 rounded-full text-white text-xs sm:text-sm font-semibold shadow-sm disabled:opacity-50 cursor-pointer ${
                     targetUser.trang_thai === 'hoat_dong'
-                      ? 'bg-red-600 hover:bg-red-700 shadow-red-600/25'
-                      : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/25'
+                      ? 'bg-danger hover:bg-red-700'
+                      : 'bg-brand hover:bg-brand-hover'
                   }`}
                 >
                   {submitting

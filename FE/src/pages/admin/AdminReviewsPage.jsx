@@ -11,7 +11,8 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  MessageSquare
+  MessageSquare,
+  RefreshCw,
 } from 'lucide-react';
 
 const QUICK_REVIEW_DELETE_REASONS = [
@@ -99,6 +100,13 @@ export default function AdminReviewsPage() {
     }
   };
 
+  const avgStars =
+    reviews.length > 0
+      ? (reviews.reduce((sum, r) => sum + Number(r.so_sao || 0), 0) / reviews.length).toFixed(1)
+      : '0.0';
+  const positiveCount = reviews.filter((r) => Number(r.so_sao) >= 4).length;
+  const lowCount = reviews.filter((r) => Number(r.so_sao) <= 2).length;
+
   return (
     <div className="space-y-6">
       {toastMsg && (
@@ -108,29 +116,134 @@ export default function AdminReviewsPage() {
         </div>
       )}
 
-      {/* Header */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-teal-600 mb-1">
-            <MessageSquare className="w-4 h-4" />
-            <span>Kiểm duyệt cộng đồng</span>
+      {/* Breadcrumbs & Header Block (Stitch UI_37) */}
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-1.5 text-xs text-ink-muted">
+          <span>TripMate</span>
+          <span>›</span>
+          <span>Quản Trị Viên</span>
+          <span>›</span>
+          <span>Quản trị nội dung</span>
+          <span>›</span>
+          <span className="font-semibold text-brand">Quản lý đánh giá</span>
+        </div>
+        <h1 className="text-2xl sm:text-[28px] font-bold text-ink tracking-tight">
+          Quản lý đánh giá &amp; phản hồi
+        </h1>
+        <p className="text-sm text-ink-muted max-w-2xl">
+          Kiểm duyệt, theo dõi và xử lý các đánh giá từ khách hàng về các địa điểm du lịch trên toàn hệ thống TripMate.
+        </p>
+      </div>
+
+      {/* 4 KPI Metrics Bento Grid (Stitch UI_37) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="relative overflow-hidden bg-white rounded-xl p-4 shadow-xs border border-slate-100 flex flex-col justify-between gap-4">
+          <div className="pointer-events-none absolute -top-8 -right-8 w-28 h-28 rounded-full bg-brand/5 blur-2xl" />
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              TỔNG ĐÁNH GIÁ
+            </span>
+            <div className="w-9 h-9 rounded-full bg-brand/10 text-brand flex items-center justify-center shrink-0">
+              <MessageSquare className="w-4 h-4" />
+            </div>
           </div>
-          <h1 className="text-2xl font-black text-slate-900">Quản lý đánh giá địa điểm</h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Xem, lọc theo số sao và xử lý các đánh giá vi phạm.
-          </p>
+          <div>
+            <p className="text-3xl font-bold text-ink">{pagination.total}</p>
+            <p className="text-xs text-ink-muted mt-1">Đánh giá trên toàn hệ thống</p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="relative overflow-hidden bg-white rounded-xl p-4 shadow-xs border border-slate-100 flex flex-col justify-between gap-4">
+          <div className="pointer-events-none absolute -top-8 -right-8 w-28 h-28 rounded-full bg-accent/15 blur-2xl" />
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              ĐIỂM TRUNG BÌNH
+            </span>
+            <div className="w-9 h-9 rounded-full bg-accent/20 text-[#775a00] flex items-center justify-center shrink-0">
+              <Star className="w-4 h-4 fill-accent text-accent" />
+            </div>
+          </div>
+          <div>
+            <p className="text-3xl font-bold text-ink">
+              {avgStars} <span className="text-base font-semibold text-ink-muted">/ 5.0</span>
+            </p>
+            <p className="text-xs text-[#775a00] font-medium mt-1">Tính trên trang hiện tại</p>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-4 shadow-xs border border-slate-100 flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              ĐÁNH GIÁ 4–5 SAO
+            </span>
+            <div className="w-9 h-9 rounded-full bg-brand-glow/30 text-brand flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <p className="text-3xl font-bold text-ink">{positiveCount}</p>
+              <span className="px-2 py-0.5 rounded-full bg-brand-glow/30 text-[#005048] text-xs font-semibold">
+                Tích cực
+              </span>
+            </div>
+            <p className="text-xs text-ink-muted mt-1">Phản hồi trải nghiệm tốt</p>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl p-4 shadow-xs border border-slate-100 flex flex-col justify-between gap-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              ĐÁNH GIÁ 1–2 SAO
+            </span>
+            <div className="w-9 h-9 rounded-full bg-danger-soft text-danger flex items-center justify-center shrink-0">
+              <ShieldAlert className="w-4 h-4" />
+            </div>
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <p className="text-3xl font-bold text-danger">{lowCount}</p>
+              <span className="px-2 py-0.5 rounded-full bg-danger/10 text-danger text-xs font-semibold">
+                Cần xem xét
+              </span>
+            </div>
+            <p className="text-xs text-danger mt-1">Theo dõi kiểm duyệt nội dung</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Search & Filter Controls (Stitch UI_37) */}
+      <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <form onSubmit={handleSearch} className="flex items-center gap-2 flex-1 max-w-md">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Tìm theo tên khách hàng, địa điểm..."
+              className="w-full h-11 pl-10 pr-4 text-sm bg-surface-soft border border-transparent focus:border-brand/30 focus:bg-white rounded-xl text-ink placeholder:text-ink-muted focus:outline-none transition"
+            />
+          </div>
+          <button
+            type="submit"
+            className="h-11 px-5 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-semibold transition cursor-pointer shrink-0 inline-flex items-center gap-1.5"
+          >
+            <Search className="w-4 h-4" />
+            <span>Tìm</span>
+          </button>
+        </form>
+
+        <div className="flex items-center gap-2.5">
           <select
             value={starFilter}
             onChange={(e) => {
               setPage(1);
               setStarFilter(e.target.value);
             }}
-            className="px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-teal-500 font-medium"
+            className="h-11 px-4 text-sm bg-surface-soft rounded-xl text-ink focus:outline-none font-medium cursor-pointer"
           >
-            <option value="">Tất cả số sao</option>
+            <option value="">Tất cả số sao (1★ - 5★)</option>
             {[5, 4, 3, 2, 1].map((s) => (
               <option key={s} value={s}>
                 {s} sao
@@ -138,33 +251,54 @@ export default function AdminReviewsPage() {
             ))}
           </select>
 
-          <form onSubmit={handleSearch} className="flex items-center gap-2">
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Tìm địa điểm, tác giả, nội dung..."
-                className="pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-teal-500"
-              />
-            </div>
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold transition"
-            >
-              Tìm
-            </button>
-          </form>
+          <button
+            type="button"
+            onClick={() => fetchReviews(page, starFilter, searchTerm)}
+            title="Làm mới danh sách"
+            className="w-11 h-11 rounded-xl bg-surface-tint hover:bg-brand text-brand hover:text-white flex items-center justify-center transition cursor-pointer shrink-0"
+          >
+            <RefreshCw className="w-4 h-4" />
+          </button>
         </div>
       </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      {/* Reviews List & Table Shell (Stitch UI_37) */}
+      <div className="bg-white rounded-xl border border-slate-100 shadow-xs overflow-hidden">
+        {/* Quick Star Tabs Header */}
+        <div className="bg-surface-soft/40 px-4 pt-2 flex items-center gap-1 overflow-x-auto border-b border-slate-100">
+          {[
+            { value: '', label: 'Tất cả' },
+            { value: '5', label: '5 ★' },
+            { value: '4', label: '4 ★' },
+            { value: '3', label: '3 ★' },
+            { value: '2', label: '2 ★' },
+            { value: '1', label: '1 ★' },
+          ].map((tab) => {
+            const active = starFilter.toString() === tab.value;
+            return (
+              <button
+                key={tab.label}
+                type="button"
+                onClick={() => {
+                  setPage(1);
+                  setStarFilter(tab.value);
+                }}
+                className={`px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl transition shrink-0 cursor-pointer ${
+                  active
+                    ? 'bg-white text-brand shadow-xs'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
         {loading ? (
           <div className="py-16 text-center">
-            <Loader2 className="w-8 h-8 text-teal-600 animate-spin mx-auto mb-2" />
-            <p className="text-xs text-slate-500">Đang tải danh sách đánh giá...</p>
+            <Loader2 className="w-8 h-8 text-brand animate-spin mx-auto mb-2" />
+            <p className="text-xs text-ink-muted">Đang tải danh sách đánh giá...</p>
           </div>
         ) : reviews.length === 0 ? (
           <div className="py-16 text-center text-sm text-slate-400">
@@ -174,31 +308,31 @@ export default function AdminReviewsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-3.5 px-4">Địa điểm</th>
-                  <th className="py-3.5 px-4">Người đánh giá</th>
-                  <th className="py-3.5 px-4">Số sao</th>
-                  <th className="py-3.5 px-4">Nội dung nhận xét</th>
-                  <th className="py-3.5 px-4">Thời gian</th>
-                  <th className="py-3.5 px-4 text-right">Thao tác</th>
+                <tr className="bg-surface-soft text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                  <th className="py-4 px-5">Khách hàng</th>
+                  <th className="py-4 px-4">Địa điểm</th>
+                  <th className="py-4 px-4">Số sao</th>
+                  <th className="py-4 px-4">Nội dung nhận xét</th>
+                  <th className="py-4 px-4">Thời gian</th>
+                  <th className="py-4 px-5 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
                 {reviews.map((r) => (
-                  <tr key={r.id} className="hover:bg-slate-50/70 transition">
-                    <td className="py-3.5 px-4 font-bold text-slate-900 max-w-[200px] truncate">
+                  <tr key={r.id} className="hover:bg-surface transition">
+                    <td className="py-4 px-5">
+                      <p className="font-semibold text-ink text-sm">
+                        {r.tai_khoan?.ho_ten || 'Người dùng'}
+                      </p>
+                      <p className="text-xs text-ink-muted">{r.tai_khoan?.email}</p>
+                    </td>
+
+                    <td className="py-4 px-4 font-semibold text-brand max-w-[210px] truncate">
                       {r.dia_diem?.ten_dia_diem || 'Địa điểm du lịch'}
                     </td>
 
-                    <td className="py-3.5 px-4">
-                      <p className="font-semibold text-slate-800 text-xs sm:text-sm">
-                        {r.tai_khoan?.ho_ten || 'Người dùng'}
-                      </p>
-                      <p className="text-[11px] text-slate-400">{r.tai_khoan?.email}</p>
-                    </td>
-
-                    <td className="py-3.5 px-4">
-                      <div className="inline-flex items-center gap-0.5 text-amber-400">
+                    <td className="py-4 px-4">
+                      <div className="inline-flex items-center gap-0.5 text-accent">
                         {Array.from({ length: 5 }).map((_, idx) => (
                           <Star
                             key={idx}
@@ -210,20 +344,20 @@ export default function AdminReviewsPage() {
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-4 text-xs text-slate-600 max-w-xs truncate">
+                    <td className="py-4 px-4 text-xs sm:text-sm text-ink-muted max-w-xs truncate">
                       {r.noi_dung}
                     </td>
 
-                    <td className="py-3.5 px-4 text-xs text-slate-500">
+                    <td className="py-4 px-4 text-xs text-ink-muted whitespace-nowrap">
                       {r.created_at_vn}
                     </td>
 
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="py-4 px-5 text-right">
                       <div className="inline-flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => setViewingReview(r)}
-                          className="p-2 rounded-lg text-slate-600 hover:text-teal-700 hover:bg-teal-50 transition"
+                          className="w-9 h-9 rounded-full bg-surface-soft hover:bg-brand text-brand hover:text-white flex items-center justify-center transition cursor-pointer"
                           title="Xem chi tiết"
                         >
                           <Eye className="w-4 h-4" />
@@ -235,7 +369,7 @@ export default function AdminReviewsPage() {
                             setDeleteReason('');
                             setDeleteError('');
                           }}
-                          className="p-2 rounded-lg text-red-600 hover:bg-red-50 transition"
+                          className="w-9 h-9 rounded-full bg-danger-soft/50 hover:bg-danger text-danger hover:text-white flex items-center justify-center transition cursor-pointer"
                           title="Xóa đánh giá"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -251,7 +385,7 @@ export default function AdminReviewsPage() {
 
         {/* Pagination */}
         {pagination.totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+          <div className="px-5 py-3.5 bg-surface border-t border-slate-100 flex items-center justify-between text-xs text-ink-muted">
             <span>
               Trang {page} / {pagination.totalPages} (Tổng {pagination.total} đánh giá)
             </span>
@@ -260,7 +394,7 @@ export default function AdminReviewsPage() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
-                className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50"
+                className="w-8 h-8 rounded-full bg-white border border-slate-200 disabled:opacity-40 hover:border-brand flex items-center justify-center cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -268,7 +402,7 @@ export default function AdminReviewsPage() {
                 type="button"
                 disabled={page >= pagination.totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40 hover:bg-slate-50"
+                className="w-8 h-8 rounded-full bg-white border border-slate-200 disabled:opacity-40 hover:border-brand flex items-center justify-center cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -282,30 +416,33 @@ export default function AdminReviewsPage() {
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-slate-900">Chi tiết đánh giá</h3>
+              <h3 className="text-lg font-bold text-ink">Chi tiết đánh giá</h3>
               <button
                 type="button"
                 onClick={() => setViewingReview(null)}
-                className="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100"
+                className="w-8 h-8 rounded-full bg-surface-soft text-ink-muted hover:text-ink flex items-center justify-center cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-2 text-sm">
+            <div className="space-y-2.5 text-sm">
               <p>
-                <span className="text-slate-500">Địa điểm:</span>{' '}
-                <strong>{viewingReview.dia_diem?.ten_dia_diem}</strong>
+                <span className="text-ink-muted">Địa điểm:</span>{' '}
+                <strong className="text-brand">{viewingReview.dia_diem?.ten_dia_diem}</strong>
               </p>
               <p>
-                <span className="text-slate-500">Người gửi:</span>{' '}
-                <strong>{viewingReview.tai_khoan?.ho_ten}</strong> ({viewingReview.tai_khoan?.email})
+                <span className="text-ink-muted">Người gửi:</span>{' '}
+                <strong className="text-ink">{viewingReview.tai_khoan?.ho_ten}</strong>{' '}
+                <span className="text-ink-muted">({viewingReview.tai_khoan?.email})</span>
               </p>
               <p className="flex items-center gap-2">
-                <span className="text-slate-500">Đánh giá:</span>
-                <span className="font-bold text-amber-600">{viewingReview.so_sao} / 5 sao</span>
+                <span className="text-ink-muted">Đánh giá:</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-accent-soft text-[#251a00] text-xs font-bold">
+                  {viewingReview.so_sao} / 5 ★
+                </span>
               </p>
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 text-slate-700">
+              <div className="bg-surface-soft/70 p-4 rounded-2xl text-ink leading-relaxed">
                 {viewingReview.noi_dung}
               </div>
             </div>
@@ -316,14 +453,14 @@ export default function AdminReviewsPage() {
       {/* MODAL XÓA ĐÁNH GIÁ BẮT BUỘC NHẬP LÝ DO (UI_39) */}
       {deletingReview && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-red-100">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100">
             <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-              <div className="w-11 h-11 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-2xl bg-danger-soft/60 text-danger flex items-center justify-center shrink-0">
                 <ShieldAlert className="w-6 h-6" />
               </div>
               <div className="min-w-0">
-                <h3 className="text-lg font-black text-slate-900">Xóa đánh giá vi phạm</h3>
-                <p className="text-xs text-slate-500 truncate">
+                <h3 className="text-lg font-bold text-ink">Xóa đánh giá vi phạm</h3>
+                <p className="text-xs text-ink-muted truncate">
                   {deletingReview.dia_diem?.ten_dia_diem} — Tác giả: {deletingReview.tai_khoan?.ho_ten}
                 </p>
               </div>
@@ -337,8 +474,8 @@ export default function AdminReviewsPage() {
               )}
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2">
-                  Lý do xóa đánh giá (Bắt buộc) <span className="text-red-500">*</span>
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
+                  Lý do xóa đánh giá (Bắt buộc) <span className="text-danger">*</span>
                 </label>
 
                 <div className="flex flex-wrap gap-1.5 mb-2.5">
@@ -347,7 +484,7 @@ export default function AdminReviewsPage() {
                       key={r}
                       type="button"
                       onClick={() => setDeleteReason(r)}
-                      className="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-red-50 hover:text-red-700 text-slate-600 transition"
+                      className="text-[11px] px-3 py-1 rounded-full bg-surface-soft hover:bg-danger-soft/50 hover:text-danger text-ink-muted font-medium transition cursor-pointer"
                     >
                       {r}
                     </button>
@@ -360,7 +497,7 @@ export default function AdminReviewsPage() {
                   value={deleteReason}
                   onChange={(e) => setDeleteReason(e.target.value)}
                   placeholder="Nhập lý do xóa đánh giá..."
-                  className="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-red-500"
+                  className="w-full px-4 py-3 text-sm bg-surface-soft border border-transparent focus:border-danger/30 focus:bg-white rounded-2xl text-ink focus:outline-none transition"
                 />
               </div>
 
@@ -369,14 +506,14 @@ export default function AdminReviewsPage() {
                   type="button"
                   disabled={isDeleting}
                   onClick={() => setDeletingReview(null)}
-                  className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs sm:text-sm font-bold hover:bg-slate-50"
+                  className="flex-1 py-2.5 rounded-full bg-surface-soft text-ink text-xs sm:text-sm font-semibold hover:bg-surface-muted cursor-pointer"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
                   disabled={isDeleting}
-                  className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-red-600/25 disabled:opacity-50"
+                  className="flex-1 py-2.5 rounded-full bg-danger hover:bg-red-700 text-white text-xs sm:text-sm font-semibold shadow-sm disabled:opacity-50 cursor-pointer"
                 >
                   {isDeleting ? 'Đang xóa...' : 'Xác nhận xóa & Tính lại TB'}
                 </button>

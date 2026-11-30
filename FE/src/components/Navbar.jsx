@@ -12,6 +12,11 @@ const Navbar = () => {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [avatarError, setAvatarError] = useState(false);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [user?.anh_dai_dien]);
 
   useEffect(() => {
     if (!user) {
@@ -71,26 +76,29 @@ const Navbar = () => {
         <div className="flex justify-between items-center h-16">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-2.5 group">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-teal-700 to-teal-500 flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform">
-              <Compass className="w-6 h-6" />
+            <div className="w-9 h-9 rounded-full bg-brand flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform">
+              <Compass className="w-5 h-5" />
             </div>
-            <span className="text-xl font-bold bg-gradient-to-r from-teal-800 to-teal-600 bg-clip-text text-transparent">
+            <span className="text-xl font-extrabold tracking-tight text-ink">
               TripMate
             </span>
           </Link>
 
           {/* 5 Menu Links ở giữa */}
-          <nav className="hidden md:flex items-center gap-1 lg:gap-2">
+          <nav className="hidden md:flex items-center gap-2 lg:gap-6">
             {navLinks.map((link) => {
-              const active = location.pathname === link.path;
+              const active =
+                link.path === '/trips/ai-create'
+                  ? location.pathname.startsWith('/trips') || location.pathname.startsWith('/my-trips')
+                  : location.pathname === link.path || (link.path !== '/' && location.pathname.startsWith(link.path));
               return (
                 <Link
                   key={link.path}
                   to={link.path}
-                  className={`px-3.5 py-2 rounded-xl text-sm font-medium transition-colors ${
+                  className={`px-2 py-1.5 text-sm transition-colors ${
                     active
-                      ? 'text-teal-700 bg-teal-50 font-semibold'
-                      : 'text-slate-600 hover:text-teal-700 hover:bg-slate-50'
+                      ? 'text-brand font-semibold'
+                      : 'text-ink-muted hover:text-brand font-medium'
                   }`}
                 >
                   {link.name}
@@ -99,27 +107,36 @@ const Navbar = () => {
             })}
           </nav>
 
-          {/* Góc phải: Nút Tạo AI + User / Auth */}
-          <div className="hidden md:flex items-center gap-3">
-            <Link
-              to="/trips/ai-create"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white shadow-sm hover:shadow transition-all"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>Tạo lịch trình AI</span>
-            </Link>
-
+          {/* Góc phải: User / Auth */}
+          <div className="hidden md:flex items-center gap-2.5">
             {user ? (
               <div className="flex items-center gap-2">
+                {/* Nhóm trò chuyện */}
+                <Link
+                  to="/chat"
+                  className={`p-2 rounded-full transition-colors ${
+                    location.pathname.startsWith('/chat')
+                      ? 'text-brand bg-surface-soft'
+                      : 'text-ink-muted hover:text-brand hover:bg-surface-soft'
+                  }`}
+                  title="Trò chuyện nhóm"
+                >
+                  <MessageSquare className="w-5 h-5" />
+                </Link>
+
                 {/* Chuông thông báo (PB13 - Badge đỏ đếm tin chưa đọc) */}
                 <Link
                   to="/notifications"
-                  className="relative p-2 rounded-xl text-slate-600 hover:text-teal-700 hover:bg-slate-100 transition-colors"
+                  className={`relative p-2 rounded-full transition-colors ${
+                    location.pathname.startsWith('/notifications')
+                      ? 'text-brand bg-surface-soft'
+                      : 'text-ink-muted hover:text-brand hover:bg-surface-soft'
+                  }`}
                   title="Thông báo"
                 >
                   <Bell className="w-5 h-5" />
                   {unreadCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center shadow-xs">
+                    <span className="absolute top-0.5 right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center shadow-xs">
                       {unreadCount > 99 ? '99+' : unreadCount}
                     </span>
                   )}
@@ -129,16 +146,20 @@ const Navbar = () => {
                 <div className="relative">
                   <button
                     onClick={() => setDropdownOpen(!dropdownOpen)}
-                    className="flex items-center gap-2 p-1.5 rounded-xl hover:bg-slate-100 transition-colors"
+                    className="flex items-center gap-1.5 p-1 rounded-full hover:bg-surface-soft transition-colors cursor-pointer"
                   >
-                    <img
-                      src={user.anh_dai_dien || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'}
-                      alt={user.ho_ten}
-                      className="w-8 h-8 rounded-full object-cover border border-slate-200"
-                    />
-                    <span className="text-sm font-medium text-slate-800 max-w-[120px] truncate">
-                      {user.ho_ten}
-                    </span>
+                    {user.anh_dai_dien && !avatarError ? (
+                      <img
+                        src={user.anh_dai_dien}
+                        alt={user.ho_ten}
+                        onError={() => setAvatarError(true)}
+                        className="w-8 h-8 rounded-full object-cover border-2 border-brand"
+                      />
+                    ) : (
+                      <div className="w-8 h-8 rounded-full bg-brand text-white font-bold text-sm flex items-center justify-center">
+                        {user.ho_ten?.[0]?.toUpperCase() || 'U'}
+                      </div>
+                    )}
                   </button>
 
                   {dropdownOpen && (
@@ -147,14 +168,14 @@ const Navbar = () => {
                       onClick={() => setDropdownOpen(false)}
                     >
                       <div className="px-4 py-2 border-b border-slate-100">
-                        <p className="text-sm font-semibold text-slate-900 truncate">{user.ho_ten}</p>
-                        <p className="text-xs text-slate-500 truncate">{user.email}</p>
+                        <p className="text-sm font-semibold text-ink truncate">{user.ho_ten}</p>
+                        <p className="text-xs text-ink-muted truncate">{user.email}</p>
                       </div>
 
                       {isAdmin && (
                         <Link
                           to="/admin"
-                          className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-teal-700 hover:bg-teal-50 font-semibold"
+                          className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-brand hover:bg-surface-soft font-semibold"
                         >
                           <Shield className="w-4 h-4" />
                           <span>Khu vực Quản trị Admin</span>
@@ -215,16 +236,16 @@ const Navbar = () => {
                 </div>
               </div>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <Link
                   to="/login"
-                  className="px-4 py-2 text-sm font-medium text-slate-700 hover:text-teal-700 hover:bg-slate-50 rounded-xl transition-colors"
+                  className="px-5 py-2 text-sm font-semibold text-brand border border-slate-200 hover:border-brand hover:bg-surface-soft rounded-full transition-colors"
                 >
                   Đăng nhập
                 </Link>
                 <Link
                   to="/register"
-                  className="px-4 py-2 text-sm font-medium text-white bg-teal-600 hover:bg-teal-700 rounded-xl shadow-sm transition-colors"
+                  className="px-5 py-2 text-sm font-semibold text-white bg-brand hover:bg-brand-hover rounded-full shadow-sm transition-colors"
                 >
                   Đăng ký
                 </Link>
@@ -268,7 +289,7 @@ const Navbar = () => {
               key={link.path}
               to={link.path}
               onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2 rounded-xl text-base font-medium text-slate-700 hover:bg-teal-50 hover:text-teal-700"
+              className="block px-3 py-2 rounded-xl text-base font-medium text-ink hover:bg-surface-soft hover:text-brand"
             >
               {link.name}
             </Link>
@@ -280,7 +301,7 @@ const Navbar = () => {
                   <Link
                     to="/admin"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="block px-3 py-2 rounded-xl text-sm font-semibold text-teal-700 bg-teal-50"
+                    className="block px-3 py-2 rounded-xl text-sm font-semibold text-brand bg-surface-soft"
                   >
                     Khu vực Quản trị Admin
                   </Link>
@@ -343,7 +364,7 @@ const Navbar = () => {
                 <Link
                   to="/register"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex-1 text-center py-2.5 text-sm font-medium bg-teal-600 text-white rounded-xl"
+                  className="flex-1 text-center py-2.5 text-sm font-medium bg-brand hover:bg-brand-hover text-white rounded-full"
                 >
                   Đăng ký
                 </Link>

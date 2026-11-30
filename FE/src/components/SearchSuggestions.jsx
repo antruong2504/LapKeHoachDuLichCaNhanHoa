@@ -2,7 +2,7 @@ import React from 'react';
 import { MapPin, Tag, Compass } from 'lucide-react';
 
 const TYPE_META = {
-  province: { icon: MapPin, badge: 'Tỉnh / Thành', badgeClass: 'bg-teal-50 text-teal-700' },
+  province: { icon: MapPin, badge: 'Tỉnh / Thành', badgeClass: 'bg-surface-soft text-brand' },
   category: { icon: Tag, badge: 'Danh mục', badgeClass: 'bg-amber-50 text-amber-700' },
   destination: { icon: Compass, badge: 'Địa điểm', badgeClass: 'bg-sky-50 text-sky-700' },
 };
@@ -31,10 +31,10 @@ export default function SearchSuggestions({ items = [], visible = false, onSelec
                 e.preventDefault();
                 onSelect(item);
               }}
-              className="w-full px-4 py-2.5 text-sm text-slate-800 hover:bg-teal-50 hover:text-teal-700 flex items-center justify-between gap-3 transition-colors cursor-pointer"
+              className="w-full px-4 py-2.5 text-sm text-ink hover:bg-surface-soft hover:text-brand flex items-center justify-between gap-3 transition-colors cursor-pointer"
             >
               <span className="flex items-center gap-2.5 min-w-0">
-                <Icon className="w-4 h-4 text-teal-600 shrink-0" />
+                <Icon className="w-4 h-4 text-brand shrink-0" />
                 <span className="font-medium truncate">{label}</span>
               </span>
               {!isString && item.type && (
