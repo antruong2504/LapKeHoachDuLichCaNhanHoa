@@ -270,6 +270,8 @@ export default function FavoritesPage() {
                     <img
                       src={dest.anh_dai_dien || defaultImg}
                       alt={dest.ten_dia_diem}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       onError={(e) => {
                         e.currentTarget.onerror = null;

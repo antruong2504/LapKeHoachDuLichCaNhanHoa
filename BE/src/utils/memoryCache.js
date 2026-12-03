@@ -2,6 +2,29 @@ const cacheStore = new Map();
 const MAX_CACHE_ENTRIES = 250;
 
 /**
+ * Lấy dữ liệu từ cache RAM hoặc thực thi loader nếu hết hạn / chưa có.
+ * @param {string} key
+ * @param {number} ttlMs
+ * @param {() => Promise<any>} loader
+ */
+export const getOrSetCache = async (key, ttlMs, loader) => {
+  const entry = cacheStore.get(key);
+  if (entry && entry.expiresAt > Date.now()) {
+    return entry.value;
+  }
+  const value = await loader();
+  if (cacheStore.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = cacheStore.keys().next().value;
+    cacheStore.delete(oldestKey);
+  }
+  cacheStore.set(key, {
+    value,
+    expiresAt: Date.now() + ttlMs,
+  });
+  return value;
+};
+
+/**
  * Middleware cache phản hồi JSON cho các endpoint GET công khai.
  * Giúp giảm độ trễ mạng từ Cloud DB (~1.5-4s) xuống ~2-10ms cho các lần truy cập lặp lại.
  */
@@ -46,6 +69,10 @@ export const cacheResponse = (prefix, ttlMs = 120_000) => (req, res, next) => {
  */
 export const invalidateCache = (prefixes = []) => {
   const list = Array.isArray(prefixes) ? prefixes : [prefixes];
+  if (list.length === 0) {
+    cacheStore.clear();
+    return;
+  }
   for (const key of cacheStore.keys()) {
     if (list.some((p) => key.startsWith(p))) {
       cacheStore.delete(key);

@@ -428,6 +428,8 @@ export default function MyTripsPage() {
                             'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800'
                           }
                           alt={trip.ten_lich_trinh}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                         <div className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-md shadow-xs flex items-center gap-1.5">

@@ -66,7 +66,7 @@ const getUvLabel = (uv) => {
 export default function WeatherPage() {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
-  const initialCity = searchParams.get('city')?.trim() || 'Đà Nẵng';
+  const initialCity = searchParams.get('city')?.trim() || 'Hà Nội';
   const [selectedCity, setSelectedCity] = useState(initialCity);
   const [cityInput, setCityInput] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -173,26 +173,43 @@ export default function WeatherPage() {
     if (!cityName) return;
     const parenMatch = cityName.match(/\((.*?)\)/);
     const searchKeyword = (parenMatch ? parenMatch[1] : cityName).trim();
+    const normKeyword = normalizeVietnamese(searchKeyword);
 
     let active = true;
-    destinationService
-      .getDestinations({ search: searchKeyword, limit: 4 })
-      .then((res) => {
-        if (!active) return;
-        if (res?.success && Array.isArray(res.data) && res.data.length > 0) {
-          setRecommendedPlaces(res.data);
-          setIsFallbackPlace(false);
-        } else {
-          // Fallback lấy địa điểm nổi bật nếu từ khóa không khớp trực tiếp
-          destinationService.getDestinations({ noi_bat: true, limit: 3 }).then((fb) => {
-            if (active && fb?.success && Array.isArray(fb.data)) {
-              setRecommendedPlaces(fb.data);
-              setIsFallbackPlace(true);
-            }
+    const loadRecommended = async () => {
+      try {
+        const provRes = await destinationService.getProvinces();
+        const provinces = Array.isArray(provRes?.data) ? provRes.data : [];
+        const matchedProv = provinces.find((p) => {
+          const normProv = normalizeVietnamese(p.ten_tinh_thanh);
+          return normProv.includes(normKeyword) || normKeyword.includes(normProv);
+        });
+
+        if (matchedProv) {
+          const res = await destinationService.getDestinations({
+            tinh_thanh_id: matchedProv.id,
+            limit: 4,
           });
+          if (!active) return;
+          if (res?.success && Array.isArray(res.data) && res.data.length > 0) {
+            setRecommendedPlaces(res.data);
+            setIsFallbackPlace(false);
+            return;
+          }
         }
-      })
-      .catch(() => {});
+
+        // Fallback lấy địa điểm nổi bật nếu tỉnh/thành phố chưa có địa điểm trong DB
+        const fb = await destinationService.getDestinations({ noi_bat: true, limit: 3 });
+        if (active && fb?.success && Array.isArray(fb.data)) {
+          setRecommendedPlaces(fb.data);
+          setIsFallbackPlace(true);
+        }
+      } catch {
+        // Bỏ qua lỗi phụ khi tải gợi ý địa điểm
+      }
+    };
+
+    loadRecommended();
     return () => {
       active = false;
     };
@@ -659,7 +676,15 @@ export default function WeatherPage() {
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
+                  <div
+                    className={`grid grid-cols-2 sm:grid-cols-2 gap-3.5 ${
+                      upcomingDays.length <= 4
+                        ? 'lg:grid-cols-4'
+                        : upcomingDays.length === 5
+                        ? 'lg:grid-cols-5'
+                        : 'lg:grid-cols-6'
+                    }`}
+                  >
                     {upcomingDays.map((day, i) => {
                       const idx = i + startOffset;
                       const isSelected = selectedDayIndex === idx;

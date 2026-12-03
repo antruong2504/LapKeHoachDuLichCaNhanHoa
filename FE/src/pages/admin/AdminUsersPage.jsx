@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import adminService from '../../services/adminService';
+import { toast } from '../../utils/toast';
+import UserAvatar from '../../components/UserAvatar';
 import {
   Users,
   Search,
@@ -11,7 +13,15 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  Clock
+  Clock,
+  Download,
+  Eye,
+  Mail,
+  Phone,
+  Calendar,
+  BookOpen,
+  Star,
+  AlertTriangle,
 } from 'lucide-react';
 
 const QUICK_LOCK_REASONS = [
@@ -24,23 +34,24 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
-  const [toastMsg, setToastMsg] = useState('');
 
-  // Modal Khóa / Mở khóa (UI_32, UI_33)
+  // Modal Chi tiết & Khóa / Mở khóa (UI_32, UI_33)
+  const [detailUser, setDetailUser] = useState(null);
   const [targetUser, setTargetUser] = useState(null);
   const [modalReason, setModalReason] = useState('');
   const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const showToast = (msg) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(''), 4000);
-  };
-
-  const fetchUsers = async (targetPage = page, keyword = searchTerm, status = statusFilter) => {
+  const fetchUsers = async (
+    targetPage = page,
+    keyword = searchTerm,
+    status = statusFilter,
+    role = roleFilter
+  ) => {
     setLoading(true);
     try {
       const res = await adminService.getUsers({
@@ -48,6 +59,7 @@ export default function AdminUsersPage() {
         limit: 10,
         ...(keyword.trim() ? { search: keyword.trim() } : {}),
         ...(status ? { trang_thai: status } : {}),
+        ...(role ? { vai_tro: role } : {}),
       });
       if (res.success) {
         setUsers(res.data || []);
@@ -61,13 +73,42 @@ export default function AdminUsersPage() {
   };
 
   useEffect(() => {
-    fetchUsers(page, searchTerm, statusFilter);
-  }, [page, statusFilter]);
+    fetchUsers(page, searchTerm, statusFilter, roleFilter);
+  }, [page, statusFilter, roleFilter]);
 
   const handleSearch = (e) => {
     e.preventDefault();
     setPage(1);
-    fetchUsers(1, searchTerm, statusFilter);
+    fetchUsers(1, searchTerm, statusFilter, roleFilter);
+  };
+
+  const handleExportUsersCsv = () => {
+    if (users.length === 0) {
+      toast.info('Không có dữ liệu tài khoản để xuất.');
+      return;
+    }
+    const headers = ['ID', 'Ho ten', 'Ten dang nhap', 'Email', 'So dien thoai', 'Vai tro', 'So lich trinh', 'Trang thai'];
+    const rows = users.map((u) => [
+      `#USR-${u.id}`,
+      `"${(u.ho_ten || '').replace(/"/g, '""')}"`,
+      u.ten_dang_nhap || '',
+      u.email || '',
+      u.so_dien_thoai || '',
+      u.vai_tro === 'admin' ? 'Quan tri vien' : 'Khach hang',
+      u.so_lich_trinh || 0,
+      u.trang_thai === 'bi_khoa' ? 'Bi khoa' : 'Hoat dong',
+    ]);
+    const csv = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `tripmate-nguoi-dung-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success('Đã xuất danh sách tài khoản (.CSV)');
   };
 
   const handleOpenModal = (userItem) => {
@@ -81,8 +122,8 @@ export default function AdminUsersPage() {
     setModalError('');
 
     const nextStatus = targetUser.trang_thai === 'hoat_dong' ? 'bi_khoa' : 'hoat_dong';
-    if (nextStatus === 'bi_khoa' && !modalReason.trim()) {
-      setModalError('Vui lòng nhập lý do khóa tài khoản.');
+    if (nextStatus === 'bi_khoa' && modalReason.trim().length < 10) {
+      setModalError('Vui lòng nhập lý do khóa tài khoản (tối thiểu 10 ký tự).');
       return;
     }
 
@@ -98,7 +139,7 @@ export default function AdminUsersPage() {
           prev.map((u) => (u.id === targetUser.id ? res.data.user : u))
         );
         setTargetUser(null);
-        showToast(res.message || 'Cập nhật trạng thái tài khoản thành công.');
+        toast.success(res.message || 'Cập nhật trạng thái tài khoản thành công.');
       } else {
         throw new Error(res.message || 'Thao tác thất bại');
       }
@@ -115,28 +156,32 @@ export default function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      {toastMsg && (
-        <div className="fixed bottom-6 right-6 z-50 bg-emerald-600 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-sm font-semibold">
-          <CheckCircle2 className="w-5 h-5 shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
-
       {/* Top Navigation & Header (Stitch UI_31) */}
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
-          <span>Bảng điều khiển</span>
-          <span>›</span>
-          <span>Quản trị hệ thống</span>
-          <span>›</span>
-          <span className="text-brand">Quản lý tài khoản</span>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+            <span>Bảng điều khiển</span>
+            <span>›</span>
+            <span>Quản trị hệ thống</span>
+            <span>›</span>
+            <span className="text-brand">Quản lý tài khoản</span>
+          </div>
+          <h1 className="text-2xl sm:text-[28px] font-bold text-ink tracking-tight">
+            Quản lý tài khoản người dùng
+          </h1>
+          <p className="text-sm text-ink-muted max-w-2xl">
+            Quản lý thông tin {pagination.total} người dùng, phân quyền quản trị và trạng thái hoạt động trên hệ thống TripMate.
+          </p>
         </div>
-        <h1 className="text-2xl sm:text-[28px] font-bold text-ink tracking-tight">
-          Quản lý tài khoản người dùng
-        </h1>
-        <p className="text-sm text-ink-muted max-w-2xl">
-          Quản lý thông tin {pagination.total} người dùng, phân quyền quản trị và trạng thái hoạt động trên hệ thống TripMate.
-        </p>
+
+        <button
+          type="button"
+          onClick={handleExportUsersCsv}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white border border-slate-200 hover:border-brand text-ink text-xs sm:text-sm font-semibold shadow-2xs transition cursor-pointer self-start md:self-auto shrink-0"
+        >
+          <Download className="w-4 h-4 text-brand" />
+          <span>Xuất file Excel/CSV</span>
+        </button>
       </div>
 
       {/* 4 KPI Summary Cards (Stitch UI_31) */}
@@ -235,7 +280,20 @@ export default function AdminUsersPage() {
           </button>
         </form>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={roleFilter}
+            onChange={(e) => {
+              setPage(1);
+              setRoleFilter(e.target.value);
+            }}
+            className="h-11 px-4 text-sm font-semibold bg-surface-soft rounded-full text-ink focus:outline-none cursor-pointer"
+          >
+            <option value="">Tất cả vai trò</option>
+            <option value="khach_hang">Khách hàng</option>
+            <option value="admin">Quản trị viên</option>
+          </select>
+
           <select
             value={statusFilter}
             onChange={(e) => {
@@ -270,6 +328,7 @@ export default function AdminUsersPage() {
                   <th className="py-4 px-5">Thông tin người dùng</th>
                   <th className="py-4 px-4">Liên hệ</th>
                   <th className="py-4 px-4">Vai trò / Phân quyền</th>
+                  <th className="py-4 px-4">Lịch trình đã tạo</th>
                   <th className="py-4 px-4">Trạng thái</th>
                   <th className="py-4 px-4">Thời gian khóa</th>
                   <th className="py-4 px-5 text-right">Thao tác</th>
@@ -282,13 +341,11 @@ export default function AdminUsersPage() {
                     <tr key={u.id} className="hover:bg-surface transition">
                       <td className="py-4 px-5">
                         <div className="flex items-center gap-3">
-                          <img
-                            src={
-                              u.anh_dai_dien ||
-                              'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'
-                            }
-                            alt={u.ho_ten}
-                            className="w-10 h-10 rounded-full object-cover shadow-xs shrink-0 bg-surface-muted"
+                          <UserAvatar
+                            src={u.anh_dai_dien}
+                            name={u.ho_ten}
+                            sizeClass="w-10 h-10"
+                            className="shadow-xs bg-surface-muted"
                           />
                           <div className="min-w-0">
                             <p className="font-semibold text-ink truncate">{u.ho_ten}</p>
@@ -314,6 +371,11 @@ export default function AdminUsersPage() {
                         >
                           {u.vai_tro === 'admin' ? 'Quản trị viên' : 'Khách hàng'}
                         </span>
+                      </td>
+
+                      <td className="py-4 px-4 text-xs">
+                        <p className="font-bold text-ink">{u.so_lich_trinh || 0} chuyến đi</p>
+                        <p className="text-ink-muted mt-0.5">{u.so_cam_nang || 0} cẩm nang</p>
                       </td>
 
                       <td className="py-4 px-4">
@@ -352,30 +414,40 @@ export default function AdminUsersPage() {
                         )}
                       </td>
 
-                      <td className="py-4 px-5 text-right">
-                        {u.vai_tro !== 'admin' && (
+                      <td className="py-4 px-5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-2">
                           <button
                             type="button"
-                            onClick={() => handleOpenModal(u)}
-                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
-                              isLocked
-                                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                : 'bg-danger-soft/50 text-danger hover:bg-danger-soft'
-                            }`}
+                            onClick={() => setDetailUser(u)}
+                            title="Xem chi tiết tài khoản"
+                            className="w-8 h-8 rounded-full bg-surface-soft hover:bg-surface-muted text-brand inline-flex items-center justify-center transition cursor-pointer"
                           >
-                            {isLocked ? (
-                              <>
-                                <Unlock className="w-3.5 h-3.5" />
-                                <span>Mở khóa</span>
-                              </>
-                            ) : (
-                              <>
-                                <Lock className="w-3.5 h-3.5" />
-                                <span>Khóa tài khoản</span>
-                              </>
-                            )}
+                            <Eye className="w-4 h-4" />
                           </button>
-                        )}
+                          {u.vai_tro !== 'admin' && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenModal(u)}
+                              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                                isLocked
+                                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                  : 'bg-danger-soft/50 text-danger hover:bg-danger-soft'
+                              }`}
+                            >
+                              {isLocked ? (
+                                <>
+                                  <Unlock className="w-3.5 h-3.5" />
+                                  <span>Mở khóa</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Lock className="w-3.5 h-3.5" />
+                                  <span>Khóa tài khoản</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -414,34 +486,191 @@ export default function AdminUsersPage() {
       </div>
 
       {/* ======================================================== */}
-      {/* MODAL KHÓA / MỞ KHÓA TÀI KHOẢN (UI_32, UI_33) */}
+      {/* MODAL CHI TIẾT TÀI KHOẢN NGƯỜI DÙNG (UI_32) */}
+      {/* ======================================================== */}
+      {detailUser && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setDetailUser(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto space-y-5 animate-in fade-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+              <div className="flex items-center gap-3.5">
+                <UserAvatar
+                  src={detailUser.anh_dai_dien}
+                  name={detailUser.ho_ten}
+                  sizeClass="w-14 h-14"
+                  textClass="text-sm"
+                  className="border-2 border-brand/25"
+                />
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-lg font-extrabold text-ink">{detailUser.ho_ten}</h3>
+                    <span
+                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                        detailUser.trang_thai === 'bi_khoa'
+                          ? 'bg-danger-soft text-danger'
+                          : 'bg-surface-tint text-brand'
+                      }`}
+                    >
+                      {detailUser.trang_thai === 'bi_khoa' ? 'Đang bị khóa' : 'Đang hoạt động'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    @{detailUser.ten_dang_nhap} • Mã hồ sơ #USR-{detailUser.id} • Tham gia {detailUser.created_at_vn}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setDetailUser(null)}
+                className="w-8 h-8 rounded-full bg-surface-soft hover:bg-surface-muted text-slate-400 hover:text-ink flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* 2-Column Info Bento (UI_32) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Left: Thông tin tài khoản */}
+              <div className="p-4 rounded-2xl bg-surface-soft space-y-2.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                  Thông tin tài khoản
+                </p>
+                <div className="p-2.5 rounded-xl bg-white flex items-center justify-between gap-2 text-xs">
+                  <span className="text-ink-muted inline-flex items-center gap-1.5">
+                    <Mail className="w-3.5 h-3.5 text-brand" />
+                    Email
+                  </span>
+                  <span className="font-semibold text-ink truncate">{detailUser.email || '---'}</span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-white flex items-center justify-between gap-2 text-xs">
+                  <span className="text-ink-muted inline-flex items-center gap-1.5">
+                    <Phone className="w-3.5 h-3.5 text-brand" />
+                    Số điện thoại
+                  </span>
+                  <span className="font-semibold text-ink">{detailUser.so_dien_thoai || '---'}</span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-white flex items-center justify-between gap-2 text-xs">
+                  <span className="text-ink-muted">Vai trò</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-surface-tint text-brand font-bold">
+                    {detailUser.vai_tro === 'admin' ? 'Quản trị viên' : 'Khách hàng'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Right: Hoạt động trên TripMate */}
+              <div className="p-4 rounded-2xl bg-surface-soft space-y-2.5">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                  Hoạt động trên TripMate
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="p-3 rounded-xl bg-white text-center">
+                    <Calendar className="w-4 h-4 text-brand mx-auto mb-1" />
+                    <p className="text-lg font-extrabold text-ink">{detailUser.so_lich_trinh || 0}</p>
+                    <p className="text-[11px] text-ink-muted">Lịch trình</p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white text-center">
+                    <BookOpen className="w-4 h-4 text-brand mx-auto mb-1" />
+                    <p className="text-lg font-extrabold text-ink">{detailUser.so_cam_nang || 0}</p>
+                    <p className="text-[11px] text-ink-muted">Cẩm nang</p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white text-center">
+                    <Star className="w-4 h-4 text-amber-500 mx-auto mb-1" />
+                    <p className="text-lg font-extrabold text-ink">{detailUser.so_danh_gia || 0}</p>
+                    <p className="text-[11px] text-ink-muted">Đánh giá</p>
+                  </div>
+                </div>
+
+                {detailUser.trang_thai === 'bi_khoa' && (
+                  <div className="p-3 rounded-xl bg-red-50 border border-red-100 text-xs text-red-800 space-y-1">
+                    <p className="font-bold">Lý do khóa tài khoản:</p>
+                    <p>{detailUser.ly_do_khoa || 'Không có ghi chú.'}</p>
+                    {detailUser.thoi_gian_khoa_vn && (
+                      <p className="text-[11px] text-red-600">
+                        Thời gian khóa: {detailUser.thoi_gian_khoa_vn}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Footer Actions */}
+            <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDetailUser(null)}
+                className="px-4 py-2 rounded-full bg-surface-soft hover:bg-surface-muted text-ink text-xs font-bold cursor-pointer"
+              >
+                Đóng
+              </button>
+              {detailUser.vai_tro !== 'admin' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const u = detailUser;
+                    setDetailUser(null);
+                    handleOpenModal(u);
+                  }}
+                  className={`px-5 py-2 rounded-full text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                    detailUser.trang_thai === 'bi_khoa'
+                      ? 'bg-brand hover:bg-brand-hover'
+                      : 'bg-danger hover:bg-red-700'
+                  }`}
+                >
+                  {detailUser.trang_thai === 'bi_khoa' ? (
+                    <>
+                      <Unlock className="w-3.5 h-3.5" />
+                      <span>Mở khóa tài khoản</span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>Khóa tài khoản</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* MODAL KHÓA / MỞ KHÓA TÀI KHOẢN (UI_33) */}
       {/* ======================================================== */}
       {targetUser && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div
-                  className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+                  className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${
                     targetUser.trang_thai === 'hoat_dong'
-                      ? 'bg-danger-soft/60 text-danger'
-                      : 'bg-brand-glow/30 text-brand'
+                      ? 'bg-red-50 text-danger'
+                      : 'bg-surface-soft text-brand'
                   }`}
                 >
                   {targetUser.trang_thai === 'hoat_dong' ? (
-                    <ShieldAlert className="w-6 h-6" />
+                    <ShieldAlert className="w-5 h-5" />
                   ) : (
-                    <Unlock className="w-6 h-6" />
+                    <Unlock className="w-5 h-5" />
                   )}
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-ink">
+                  <h3 className="text-lg font-extrabold text-ink">
                     {targetUser.trang_thai === 'hoat_dong'
                       ? 'Khóa tài khoản người dùng'
                       : 'Mở khóa tài khoản người dùng'}
                   </h3>
                   <p className="text-xs text-ink-muted">
-                    {targetUser.ho_ten} (@{targetUser.ten_dang_nhap})
+                    Hành động kiểm duyệt quyền truy cập hệ thống TripMate
                   </p>
                 </div>
               </div>
@@ -454,6 +683,45 @@ export default function AdminUsersPage() {
               </button>
             </div>
 
+            {/* Target Account Card (UI_33) */}
+            <div
+              className={`mt-4 p-3.5 rounded-2xl border space-y-2 ${
+                targetUser.trang_thai === 'hoat_dong'
+                  ? 'bg-red-50/70 border-red-100'
+                  : 'bg-surface-soft border-slate-200/70'
+              }`}
+            >
+              <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider">
+                <span className={targetUser.trang_thai === 'hoat_dong' ? 'text-danger' : 'text-brand'}>
+                  Tài khoản mục tiêu
+                </span>
+                <span className="text-ink-muted">ID: #USR-{targetUser.id}</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <UserAvatar
+                  src={targetUser.anh_dai_dien}
+                  name={targetUser.ho_ten}
+                  sizeClass="w-10 h-10"
+                  className="border border-white shadow-2xs"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-ink truncate">{targetUser.ho_ten}</p>
+                  <p className="text-xs text-ink-muted truncate">
+                    {targetUser.email} • @{targetUser.ten_dang_nhap}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {targetUser.trang_thai === 'hoat_dong' && (
+              <div className="mt-3 flex items-start gap-2 text-xs text-ink-muted leading-relaxed">
+                <AlertTriangle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
+                <p>
+                  Khi bị khóa, người dùng sẽ <strong className="text-ink">không thể đăng nhập</strong>, chỉnh sửa lịch trình hoặc đăng bài cẩm nang trên hệ thống TripMate.
+                </p>
+              </div>
+            )}
+
             <form onSubmit={handleConfirmToggle} className="mt-4 space-y-4">
               {modalError && (
                 <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
@@ -462,26 +730,18 @@ export default function AdminUsersPage() {
               )}
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
-                  {targetUser.trang_thai === 'hoat_dong'
-                    ? 'Lý do khóa tài khoản (Bắt buộc) *'
-                    : 'Ghi chú mở khóa (Tùy chọn)'}
-                </label>
-
-                {targetUser.trang_thai === 'hoat_dong' && (
-                  <div className="flex flex-wrap gap-1.5 mb-2.5">
-                    {QUICK_LOCK_REASONS.map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => setModalReason(r)}
-                        className="text-[11px] px-3 py-1 rounded-full bg-surface-soft hover:bg-danger-soft/50 hover:text-danger text-ink-muted font-medium transition cursor-pointer"
-                      >
-                        {r}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                    {targetUser.trang_thai === 'hoat_dong'
+                      ? 'Lý do khóa tài khoản *'
+                      : 'Ghi chú mở khóa (Tùy chọn)'}
+                  </label>
+                  {targetUser.trang_thai === 'hoat_dong' && (
+                    <span className="text-[11px] font-medium text-ink-muted">
+                      Tối thiểu 10 ký tự ({modalReason.trim().length}/10)
+                    </span>
+                  )}
+                </div>
 
                 <textarea
                   rows="3"
@@ -490,36 +750,61 @@ export default function AdminUsersPage() {
                   onChange={(e) => setModalReason(e.target.value)}
                   placeholder={
                     targetUser.trang_thai === 'hoat_dong'
-                      ? 'Nhập lý do khóa tài khoản...'
+                      ? 'Nhập chi tiết lý do vi phạm chính sách cộng đồng, spam hoặc khiếu nại...'
                       : 'Nhập ghi chú xác nhận mở khóa...'
                   }
                   className="w-full px-4 py-3 text-sm bg-surface-soft border border-transparent focus:border-brand/30 focus:bg-white rounded-2xl text-ink focus:outline-none transition"
                 />
+
+                {targetUser.trang_thai === 'hoat_dong' && (
+                  <div className="mt-2.5 space-y-1.5">
+                    <p className="text-[11px] font-medium text-ink-muted">Gợi ý lý do xử lý nhanh:</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {QUICK_LOCK_REASONS.map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => setModalReason(r)}
+                          className="text-[11px] px-3 py-1 rounded-full bg-surface-soft hover:bg-danger-soft/50 hover:text-danger text-ink-muted font-medium transition cursor-pointer"
+                        >
+                          {r}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <div className="flex items-center gap-3 pt-2">
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={() => setTargetUser(null)}
-                  className="flex-1 py-2.5 rounded-full bg-surface-soft text-ink text-xs sm:text-sm font-semibold hover:bg-surface-muted cursor-pointer"
+                  className="px-5 py-2.5 rounded-full bg-surface-soft text-ink text-xs sm:text-sm font-semibold hover:bg-surface-muted cursor-pointer"
                 >
-                  Hủy bỏ
+                  Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className={`flex-1 py-2.5 rounded-full text-white text-xs sm:text-sm font-semibold shadow-sm disabled:opacity-50 cursor-pointer ${
+                  className={`px-5 py-2.5 rounded-full text-white text-xs sm:text-sm font-semibold shadow-sm disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer ${
                     targetUser.trang_thai === 'hoat_dong'
-                      ? 'bg-danger hover:bg-red-700'
+                      ? 'bg-red-700 hover:bg-red-800'
                       : 'bg-brand hover:bg-brand-hover'
                   }`}
                 >
-                  {submitting
-                    ? 'Đang xử lý...'
-                    : targetUser.trang_thai === 'hoat_dong'
-                    ? 'Xác nhận khóa'
-                    : 'Xác nhận mở khóa'}
+                  {targetUser.trang_thai === 'hoat_dong' ? (
+                    <Lock className="w-3.5 h-3.5" />
+                  ) : (
+                    <Unlock className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {submitting
+                      ? 'Đang xử lý...'
+                      : targetUser.trang_thai === 'hoat_dong'
+                      ? 'Xác nhận khóa'
+                      : 'Xác nhận mở khóa'}
+                  </span>
                 </button>
               </div>
             </form>

@@ -377,15 +377,15 @@ export default function ManualTripCreatePage() {
         if (Array.isArray(data) && data.length > 0) {
           setProvinces(data);
           const preferredProv =
-            (prefillProvinceId &&
-              data.find((p) => p.id.toString() === prefillProvinceId.toString())) ||
-            data.find((p) => p.ten_tinh_thanh.includes('Đà Nẵng')) ||
-            data[0];
-          setTripInfo((prev) => ({
-            ...prev,
-            tinh_thanh_id: preferredProv.id.toString(),
-            ten_lich_trinh: `Kỳ nghỉ tự túc ${preferredProv.ten_tinh_thanh}`,
-          }));
+            prefillProvinceId &&
+            data.find((p) => p.id.toString() === prefillProvinceId.toString());
+          if (preferredProv) {
+            setTripInfo((prev) => ({
+              ...prev,
+              tinh_thanh_id: preferredProv.id.toString(),
+              ten_lich_trinh: `Kỳ nghỉ tự túc ${preferredProv.ten_tinh_thanh}`,
+            }));
+          }
         }
       } catch (err) {
         console.error('Lỗi tải tỉnh thành:', err);
@@ -758,6 +758,11 @@ export default function ManualTripCreatePage() {
       return;
     }
 
+    if (!tripInfo.tinh_thanh_id) {
+      setErrorMessage('Vui lòng chọn tỉnh / thành phố du lịch');
+      return;
+    }
+
     if (totalStopsCount === 0) {
       setErrorMessage('Lịch trình cần có ít nhất 1 điểm dừng tham quan.');
       return;
@@ -912,6 +917,7 @@ export default function ManualTripCreatePage() {
                   disabled={loadingProvinces}
                   className="w-full px-3.5 py-2.5 bg-surface-soft rounded-xl text-sm text-ink font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 transition"
                 >
+                  <option value="">-- Chọn tỉnh / thành phố --</option>
                   {provinces.map((prov) => (
                     <option key={prov.id} value={prov.id.toString()}>
                       {prov.ten_tinh_thanh} ({prov.vung_mien || 'Việt Nam'})

@@ -47,6 +47,25 @@ export const destinationService = {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   },
+
+  // Nhập hàng loạt địa điểm từ file CSV/JSON (Admin)
+  bulkImport: async (data) => {
+    return await api.post('/destinations/bulk-import', data);
+  },
+
+  // Tải file Excel mẫu (.xlsx) có sẵn Dropdown khóa dữ liệu (Admin)
+  downloadImportTemplateXlsx: async () => {
+    return await api.get('/destinations/import-template', {
+      responseType: 'blob',
+    });
+  },
+
+  // Đọc file Excel (.xlsx) tải lên thành danh sách item (Admin)
+  parseExcelImport: async (formData) => {
+    return await api.post('/destinations/import-parse', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
 };
 
 export default destinationService;

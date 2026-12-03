@@ -7,6 +7,7 @@ import tripService from '../services/tripService';
 import destinationService from '../services/destinationService';
 import { getSocket } from '../services/socket';
 import ConfirmModal from '../components/ConfirmModal';
+import UserAvatar from '../components/UserAvatar';
 import { toast } from '../utils/toast';
 import {
   MessageSquare,
@@ -1130,13 +1131,12 @@ export default function ChatPage() {
                             }`}
                           >
                             {!isMine && (
-                              <img
-                                src={
-                                  msg.nguoi_gui?.anh_dai_dien ||
-                                  'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'
-                                }
-                                alt={msg.nguoi_gui?.ho_ten || 'User'}
-                                className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0 shadow-2xs"
+                              <UserAvatar
+                                src={msg.nguoi_gui?.anh_dai_dien}
+                                name={msg.nguoi_gui?.ho_ten || 'User'}
+                                sizeClass="w-8 h-8"
+                                textClass="text-[11px]"
+                                className="border border-slate-200 shadow-2xs"
                               />
                             )}
 

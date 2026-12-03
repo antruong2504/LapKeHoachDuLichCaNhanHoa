@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { toast } from '../utils/toast';
 import { destinationService } from '../services/destinationService';
@@ -99,6 +99,8 @@ const TIME_PREFERENCE_OPTIONS = ['Linh hoạt', 'Dậy sớm ngắm bình minh',
 
 export default function TripPlannerPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const prefill = location.state?.prefill || null;
   const { user } = useAuth();
   const dayTabsRef = useRef(null);
 
@@ -162,14 +164,6 @@ export default function TripPlannerPage() {
         const res = await destinationService.getProvinces();
         const data = res.data || res;
         setProvinces(Array.isArray(data) ? data : []);
-        if (Array.isArray(data) && data.length > 0) {
-          // Mặc định chọn Đà Nẵng hoặc tỉnh đầu tiên
-          const daNang = data.find((p) => p.ten_tinh_thanh.includes('Đà Nẵng'));
-          setFormData((prev) => ({
-            ...prev,
-            tinh_thanh_ids: [daNang ? daNang.id.toString() : data[0].id.toString()],
-          }));
-        }
       } catch (err) {
         console.error('Lỗi tải danh mục tỉnh thành:', err);
       } finally {
@@ -186,8 +180,10 @@ export default function TripPlannerPage() {
 
     setFormData((prev) => ({
       ...prev,
-      ngay_bat_dau: tomorrow.toISOString().split('T')[0],
-      ngay_ket_thuc: threeDaysLater.toISOString().split('T')[0],
+      tinh_thanh_ids: prefill?.tinh_thanh_id ? [String(prefill.tinh_thanh_id)] : prev.tinh_thanh_ids,
+      ngay_bat_dau: prefill?.ngay_bat_dau || tomorrow.toISOString().split('T')[0],
+      ngay_ket_thuc: prefill?.ngay_ket_thuc || threeDaysLater.toISOString().split('T')[0],
+      ngan_sach_du_kien: prefill?.ngan_sach_du_kien ? Number(prefill.ngan_sach_du_kien) : prev.ngan_sach_du_kien,
     }));
   }, []);
 

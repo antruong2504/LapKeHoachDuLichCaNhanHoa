@@ -10,6 +10,9 @@ import {
   deleteDestination,
   restoreDestination,
   uploadDestinationImage,
+  bulkImportDestinations,
+  downloadImportTemplateXlsx,
+  parseImportExcelFile,
 } from '../controllers/destinationController.js';
 import { authenticate, requireAdmin } from '../middleware/authMiddleware.js';
 import { cacheResponse, invalidateOnMutation } from '../utils/memoryCache.js';
@@ -30,15 +33,31 @@ const upload = multer({
   },
 });
 
+const excelUpload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const isExcel =
+      /\.xlsx?$/i.test(file.originalname || '') ||
+      file.mimetype.includes('spreadsheet') ||
+      file.mimetype.includes('excel');
+    if (isExcel) cb(null, true);
+    else cb(new Error('Chỉ chấp nhận file Excel định dạng .xlsx'));
+  },
+});
+
 // 1. Danh sách tỉnh thành phố (Public - cache 10 phút)
 router.get('/provinces', cacheResponse('provinces:', 600_000), getProvinces);
+router.get('/import-template', authenticate, requireAdmin, downloadImportTemplateXlsx);
 
 // 2. Danh sách địa điểm du lịch & Chi tiết (Public hoặc Admin - cache 2 phút)
-router.get('/', cacheResponse('destinations:', 120_000), getDestinations);
-router.get('/:id', cacheResponse('destinations:', 120_000), getDestinationById);
+router.get('/', cacheResponse('destinations:', 600_000), getDestinations);
+router.get('/:id', cacheResponse('destinations:', 600_000), getDestinationById);
 
 // 3. Nghiệp vụ Quản trị viên (PB19 - Yêu cầu Token & Vai trò admin)
-const clearDestCache = invalidateOnMutation(['destinations:', 'provinces:']);
+const clearDestCache = invalidateOnMutation(['destinations:', 'provinces:', 'categories:']);
+router.post('/import-parse', authenticate, requireAdmin, excelUpload.single('file'), parseImportExcelFile);
+router.post('/bulk-import', authenticate, requireAdmin, clearDestCache, bulkImportDestinations);
 router.post('/', authenticate, requireAdmin, clearDestCache, createDestination);
 router.put('/:id', authenticate, requireAdmin, clearDestCache, updateDestination);
 router.patch('/:id/toggle-featured', authenticate, requireAdmin, clearDestCache, toggleFeatured);

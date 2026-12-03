@@ -4,6 +4,7 @@ import { Compass, Sparkles, Bell, User, LogOut, Heart, Calendar, Shield, Menu, X
 import { useAuth } from '../context/AuthContext';
 import notificationService from '../services/notificationService';
 import { getSocket } from '../services/socket';
+import { prefetchRoute, scheduleRoutePrefetch, cancelRoutePrefetch } from '../utils/prefetch';
 
 const Navbar = () => {
   const { user, logout, isAdmin } = useAuth();
@@ -95,6 +96,9 @@ const Navbar = () => {
                 <Link
                   key={link.path}
                   to={link.path}
+                  onMouseEnter={() => scheduleRoutePrefetch(link.path)}
+                  onMouseLeave={() => cancelRoutePrefetch(link.path)}
+                  onFocus={() => prefetchRoute(link.path)}
                   className={`px-2 py-1.5 text-sm transition-colors ${
                     active
                       ? 'text-brand font-semibold'
@@ -114,6 +118,7 @@ const Navbar = () => {
                 {/* Nhóm trò chuyện */}
                 <Link
                   to="/chat"
+                  onMouseEnter={() => prefetchRoute('/chat')}
                   className={`p-2 rounded-full transition-colors ${
                     location.pathname.startsWith('/chat')
                       ? 'text-brand bg-surface-soft'
@@ -127,6 +132,7 @@ const Navbar = () => {
                 {/* Chuông thông báo (PB13 - Badge đỏ đếm tin chưa đọc) */}
                 <Link
                   to="/notifications"
+                  onMouseEnter={() => prefetchRoute('/notifications')}
                   className={`relative p-2 rounded-full transition-colors ${
                     location.pathname.startsWith('/notifications')
                       ? 'text-brand bg-surface-soft'
@@ -175,6 +181,7 @@ const Navbar = () => {
                       {isAdmin && (
                         <Link
                           to="/admin"
+                          onMouseEnter={() => prefetchRoute('/admin')}
                           className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-brand hover:bg-surface-soft font-semibold"
                         >
                           <Shield className="w-4 h-4" />
@@ -184,6 +191,7 @@ const Navbar = () => {
 
                       <Link
                         to="/profile"
+                        onMouseEnter={() => prefetchRoute('/profile')}
                         className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
                       >
                         <User className="w-4 h-4 text-slate-400" />
@@ -192,6 +200,7 @@ const Navbar = () => {
 
                       <Link
                         to="/my-trips"
+                        onMouseEnter={() => prefetchRoute('/my-trips')}
                         className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
                       >
                         <Calendar className="w-4 h-4 text-slate-400" />
@@ -200,6 +209,8 @@ const Navbar = () => {
 
                       <Link
                         to="/trips/manual-create"
+                        onMouseEnter={() => scheduleRoutePrefetch('/trips/manual-create')}
+                        onMouseLeave={() => cancelRoutePrefetch('/trips/manual-create')}
                         className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
                       >
                         <Compass className="w-4 h-4 text-slate-400" />

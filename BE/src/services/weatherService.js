@@ -8,10 +8,39 @@ const OWM_BASE_URL = 'https://api.openweathermap.org/data/2.5';
 const OPEN_METEO_URL = 'https://api.open-meteo.com/v1/forecast';
 const OPEN_METEO_GEO_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 
-// Bộ đệm cache 30 phút để tối ưu hiệu năng
+// Bộ đệm cache 10 phút (kèm ngày UTC+7) để dữ liệu cập nhật từng ngày và luôn mới
 const weatherCache = new Map();
 const geoCache = new Map();
-const CACHE_TTL_MS = 30 * 60 * 1000;
+const CACHE_TTL_MS = 10 * 60 * 1000;
+
+const getTodayVNDateString = () =>
+  new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+
+const buildFallback7Days = () => {
+  const base = new Date(`${getTodayVNDateString()}T00:00:00+07:00`);
+  const samples = [
+    { nhiet_do: 29, min: 25, max: 32, mo_ta: 'Nắng nhẹ', icon: '02d', do_am: 72, gio_kmh: 12 },
+    { nhiet_do: 30, min: 25, max: 33, mo_ta: 'Trời trong xanh', icon: '01d', do_am: 68, gio_kmh: 10 },
+    { nhiet_do: 28, min: 24, max: 31, mo_ta: 'Có mây rải rác', icon: '03d', do_am: 75, gio_kmh: 14 },
+    { nhiet_do: 27, min: 23, max: 29, mo_ta: 'Khả năng mưa rào nhẹ', icon: '10d', do_am: 82, gio_kmh: 18 },
+    { nhiet_do: 28, min: 24, max: 31, mo_ta: 'Mát mẻ', icon: '02d', do_am: 74, gio_kmh: 11 },
+    { nhiet_do: 29, min: 24, max: 32, mo_ta: 'Nắng nhẹ, ít mây', icon: '02d', do_am: 70, gio_kmh: 12 },
+    { nhiet_do: 30, min: 25, max: 33, mo_ta: 'Trời quang đãng', icon: '01d', do_am: 69, gio_kmh: 11 },
+  ];
+  return samples.map((s, idx) => {
+    const d = new Date(base.getTime() + idx * 86400000);
+    return {
+      ngay: d.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }),
+      nhiet_do: s.nhiet_do,
+      nhiet_do_min: s.min,
+      nhiet_do_max: s.max,
+      mo_ta: s.mo_ta,
+      icon: s.icon,
+      do_am: s.do_am,
+      gio_kmh: s.gio_kmh,
+    };
+  });
+};
 
 export const geocodeCityName = async (cityName) => {
   if (!cityName) return null;
@@ -51,13 +80,22 @@ const mapWmoCode = (code) => {
   return { mo_ta: 'Có mây rải rác', icon: '03d' };
 };
 
+const estimateVisibilityKm = (code, currentVisMeters) => {
+  if (currentVisMeters != null) return Math.max(1, Math.round(currentVisMeters / 1000));
+  if (code === 45 || code === 48) return 2;
+  if (code >= 95) return 5;
+  if (code >= 61 && code <= 82) return 7;
+  if (code >= 51 && code <= 57) return 8;
+  return 10;
+};
+
 const fetchFromOpenMeteo = async (lat, lon, cityName) => {
   const response = await axios.get(OPEN_METEO_URL, {
     params: {
       latitude: lat,
       longitude: lon,
       current: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,visibility',
-      daily: 'weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,relative_humidity_2m_mean,precipitation_probability_max,uv_index_max',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,wind_speed_10m_max,relative_humidity_2m_mean,precipitation_probability_max,uv_index_max',
       timezone: 'Asia/Ho_Chi_Minh',
       forecast_days: 7,
     },
@@ -66,27 +104,28 @@ const fetchFromOpenMeteo = async (lat, lon, cityName) => {
 
   const { current, daily } = response.data;
   const dailyForecasts = (daily?.time || []).map((dateStr, idx) => {
-    const mapped = mapWmoCode(daily.weather_code?.[idx]);
+    const dayCode = idx === 0 && current?.weather_code != null ? current.weather_code : daily.weather_code?.[idx];
+    const mapped = mapWmoCode(dayCode);
     const tMin = Math.round(daily.temperature_2m_min?.[idx] ?? 24);
     const tMax = Math.round(daily.temperature_2m_max?.[idx] ?? 30);
+    const temp = idx === 0 && current?.temperature_2m != null
+      ? Math.round(current.temperature_2m)
+      : Math.round((tMin + tMax) / 2);
     return {
       ngay: dateStr,
-      nhiet_do: idx === 0 && current?.temperature_2m != null
-        ? Math.round(current.temperature_2m)
-        : Math.round((tMin + tMax) / 2),
+      nhiet_do: temp,
       nhiet_do_min: tMin,
       nhiet_do_max: tMax,
+      cam_giac_nhu: idx === 0 && current?.apparent_temperature != null
+        ? Math.round(current.apparent_temperature)
+        : Math.round(daily.apparent_temperature_max?.[idx] ?? temp),
       do_am: Math.round(
         idx === 0 && current?.relative_humidity_2m != null
           ? current.relative_humidity_2m
           : (daily.relative_humidity_2m_mean?.[idx] ?? 75)
       ),
-      mo_ta: idx === 0 && current?.weather_code != null
-        ? mapWmoCode(current.weather_code).mo_ta
-        : mapped.mo_ta,
-      icon: idx === 0 && current?.weather_code != null
-        ? mapWmoCode(current.weather_code).icon
-        : mapped.icon,
+      mo_ta: mapped.mo_ta,
+      icon: mapped.icon,
       gio_kmh: Math.round(
         idx === 0 && current?.wind_speed_10m != null
           ? current.wind_speed_10m
@@ -95,15 +134,15 @@ const fetchFromOpenMeteo = async (lat, lon, cityName) => {
       kha_nang_mua:
         daily.precipitation_probability_max?.[idx] != null
           ? Math.round(daily.precipitation_probability_max[idx])
-          : null,
+          : 0,
       chi_so_uv:
         daily.uv_index_max?.[idx] != null
           ? Math.round(daily.uv_index_max[idx])
-          : null,
-      tam_nhin_km:
-        idx === 0 && current?.visibility != null
-          ? Math.round(current.visibility / 1000)
-          : null,
+          : 3,
+      tam_nhin_km: estimateVisibilityKm(
+        dayCode,
+        idx === 0 ? current?.visibility : null
+      ),
     };
   });
 
@@ -133,15 +172,27 @@ const fetchFromOpenMeteo = async (lat, lon, cityName) => {
 /**
  * Lấy dự báo thời tiết theo tọa độ (vi_do, kinh_do) hoặc tên tỉnh thành (PB07)
  */
-export const getWeatherForecast = async (lat, lon, cityName = 'Đà Nẵng') => {
-  const cacheKey = `${lat}_${lon}_${cityName}`;
+export const getWeatherForecast = async (lat, lon, cityName = 'Hà Nội') => {
+  const todayVN = getTodayVNDateString();
+  const cacheKey = `${lat}_${lon}_${cityName}_${todayVN}`;
   const cached = weatherCache.get(cacheKey);
 
   if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
     return cached.data;
   }
 
-  // 1. Thử OpenWeatherMap nếu có API key hợp lệ
+  // 1. Ưu tiên Open-Meteo thời gian thực để luôn có đủ 7 ngày cập nhật từng ngày (UTC+7)
+  try {
+    const realResult = await fetchFromOpenMeteo(lat || 21.0285, lon || 105.8542, cityName);
+    if (Array.isArray(realResult?.du_bao_5_ngay) && realResult.du_bao_5_ngay.length >= 7) {
+      weatherCache.set(cacheKey, { data: realResult, timestamp: Date.now() });
+      return realResult;
+    }
+  } catch (meteoErr) {
+    console.warn('Open-Meteo tạm thời lỗi, thử OpenWeatherMap:', meteoErr.message);
+  }
+
+  // 2. Dự phòng bằng OpenWeatherMap nếu có API key hợp lệ
   if (OPENWEATHER_API_KEY) {
     try {
       let url = `${OWM_BASE_URL}/forecast?lat=${lat}&lon=${lon}&units=metric&lang=vi&appid=${OPENWEATHER_API_KEY}`;
@@ -188,40 +239,19 @@ export const getWeatherForecast = async (lat, lon, cityName = 'Đà Nẵng') => 
       weatherCache.set(cacheKey, { data: result, timestamp: Date.now() });
       return result;
     } catch (owmErr) {
-      console.warn('OpenWeatherMap không khả dụng, chuyển sang Open-Meteo thời gian thực:', owmErr.message);
+      console.warn('OpenWeatherMap không khả dụng (dùng dữ liệu dự phòng):', owmErr.message);
     }
   }
 
-  // 2. Chuyển sang Open-Meteo thời gian thực (miễn phí, không cần API key, chuẩn theo tọa độ)
-  try {
-    const realResult = await fetchFromOpenMeteo(lat || 16.0544, lon || 108.2022, cityName);
-    weatherCache.set(cacheKey, { data: realResult, timestamp: Date.now() });
-    return realResult;
-  } catch (meteoErr) {
-    console.warn('Lỗi gọi Open-Meteo API (dùng dữ liệu dự phòng):', meteoErr.message);
-  }
-
-  // 3. Fallback cuối cùng khi mất kết nối mạng hoàn toàn
-  const fallbackResult = {
+  // 3. Fallback cuối cùng khi mất kết nối mạng hoàn toàn (không cache để tự thử lại lần sau)
+  const fallbackDays = buildFallback7Days();
+  return {
     tinh_thanh: cityName,
     nguon: 'fallback',
     hien_tai: {
-      nhiet_do: 29,
-      nhiet_do_min: 25,
-      nhiet_do_max: 32,
-      do_am: 72,
+      ...fallbackDays[0],
       mo_ta: 'Nắng nhẹ, gió mát',
-      icon: '02d',
-      gio_kmh: 12,
     },
-    du_bao_5_ngay: [
-      { ngay: 'Hôm nay', nhiet_do: 29, mo_ta: 'Nắng nhẹ', icon: '02d', do_am: 72, gio_kmh: 12 },
-      { ngay: 'Ngày mai', nhiet_do: 30, mo_ta: 'Trời trong xanh', icon: '01d', do_am: 68, gio_kmh: 10 },
-      { ngay: 'Ngày 3', nhiet_do: 28, mo_ta: 'Có mây rải rác', icon: '03d', do_am: 75, gio_kmh: 14 },
-      { ngay: 'Ngày 4', nhiet_do: 27, mo_ta: 'Khả năng mưa rào nhẹ', icon: '10d', do_am: 82, gio_kmh: 18 },
-      { ngay: 'Ngày 5', nhiet_do: 28, mo_ta: 'Mát mẻ', icon: '02d', do_am: 74, gio_kmh: 11 },
-    ],
+    du_bao_5_ngay: fallbackDays,
   };
-  weatherCache.set(cacheKey, { data: fallbackResult, timestamp: Date.now() });
-  return fallbackResult;
 };

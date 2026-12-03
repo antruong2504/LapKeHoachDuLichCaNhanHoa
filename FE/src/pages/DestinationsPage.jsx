@@ -601,6 +601,8 @@ export default function DestinationsPage() {
                             'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800'
                           }
                           alt={dest.ten_dia_diem}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                         {(dest.danh_mucs?.[0]?.ten_danh_muc || dest.noi_bat) && (

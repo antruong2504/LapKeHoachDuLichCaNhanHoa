@@ -6,6 +6,16 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
 
 ## [Unreleased]
 
+### Changed - Performance & Page Load Optimization
+- **Backend (`BE/src/`):**
+  - `app.js`: Bật HTTP cache (`maxAge: '7d'`, `etag`, `lastModified`) cho thư mục ảnh tĩnh `/uploads`.
+  - `utils/memoryCache.js`, `categoryController.js`, `destinationController.js`: Bổ sung cache RAM (TTL 5 phút) + `Cache-Control` (60s) cho `/api/categories/tree` và `/api/destinations/provinces`, tự động xóa cache khi Admin thêm/sửa/xóa danh mục hoặc địa điểm.
+- **Frontend (`FE/src/`):**
+  - `services/api.js`: Mở rộng client TTL cache cho `/provinces` và `/weather`, tự động xóa cache khi có thao tác ghi lên `/categories` hoặc `/destinations`.
+  - `utils/prefetch.js`, `components/Navbar.jsx`: Tải trước chunk JS (`prefetchRoute`) khi người dùng rê chuột/focus vào các liên kết menu chính.
+  - `App.jsx`: Thay vòng xoay `PageLoader` bằng Skeleton UI giúp chuyển trang mượt hơn.
+  - `UserAvatar.jsx`, `DestinationsPage.jsx`, `FavoritesPage.jsx`, `MyTripsPage.jsx`, `HomePage.jsx`: Bổ sung `loading="lazy"` và `decoding="async"` (riêng ảnh hero trang chủ dùng `fetchPriority="high"`).
+
 ### Added - Sprint 3 (PB18: Admin Tổng quan, Thống kê & Báo cáo - UI_26)
 - **Backend API (`/api/admin/stats`):**
   - `GET /api/admin/stats`: Tổng hợp KPI hệ thống (Người dùng, Địa điểm, Lịch trình AI/Thủ công, Cẩm nang, Đánh giá TB) và dữ liệu cho 3 biểu đồ theo khoảng thời gian chọn lọc chuẩn múi giờ Việt Nam **UTC+7** (`start_date`, `end_date`).

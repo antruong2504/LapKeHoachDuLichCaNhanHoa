@@ -52,8 +52,15 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(morgan('dev'));
 
-// Static folder upload ảnh
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+// Static folder upload ảnh (bật HTTP cache 7 ngày để trình duyệt không tải lại ảnh cũ)
+app.use(
+  '/uploads',
+  express.static(path.join(__dirname, '../uploads'), {
+    maxAge: '7d',
+    etag: true,
+    lastModified: true,
+  })
+);
 
 // Swagger Documentation
 setupSwagger(app);
@@ -133,6 +140,20 @@ server.listen(PORT, () => {
   console.log(`💓 HEALTHCHECK ENDPOINT:        http://localhost:${PORT}/api/health`);
   console.log(`⚡ REALTIME SOCKET.IO SẴN SÀNG`);
   console.log(`=======================================================`);
+
+  // Làm ấm cache ngầm cho các endpoint công khai để người dùng đầu tiên không phải đợi Cloud DB
+  setTimeout(() => {
+    const warmEndpoints = [
+      '/api/destinations?noi_bat=true&limit=4',
+      '/api/destinations?page=1&limit=10',
+      '/api/destinations/provinces',
+      '/api/categories/tree',
+      '/api/guides',
+    ];
+    Promise.allSettled(
+      warmEndpoints.map((ep) => fetch(`http://127.0.0.1:${PORT}${ep}`).catch(() => {}))
+    );
+  }, 500);
 });
 
 export { app, server, io };

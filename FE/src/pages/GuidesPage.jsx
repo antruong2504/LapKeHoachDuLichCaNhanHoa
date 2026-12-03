@@ -5,6 +5,7 @@ import guideService from '../services/guideService';
 import tripService from '../services/tripService';
 import chatService from '../services/chatService';
 import ConfirmModal from '../components/ConfirmModal';
+import UserAvatar from '../components/UserAvatar';
 import { toast } from '../utils/toast';
 import {
   BookOpen,
@@ -710,17 +711,12 @@ export default function GuidesPage() {
                     {/* Author & Stats */}
                     <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
                       <div className="flex items-center gap-3">
-                        {selectedGuide.tac_gia?.anh_dai_dien ? (
-                          <img
-                            src={selectedGuide.tac_gia.anh_dai_dien}
-                            alt={selectedGuide.tac_gia?.ho_ten || 'Tác giả'}
-                            className="w-10 h-10 rounded-full object-cover border border-slate-200"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded-full bg-brand text-white font-bold text-xs flex items-center justify-center shrink-0">
-                            {(selectedGuide.tac_gia?.ho_ten || 'TM').slice(0, 2).toUpperCase()}
-                          </div>
-                        )}
+                        <UserAvatar
+                          src={selectedGuide.tac_gia?.anh_dai_dien}
+                          name={selectedGuide.tac_gia?.ho_ten || 'Tác giả'}
+                          sizeClass="w-10 h-10"
+                          className="border border-slate-200"
+                        />
                         <div>
                           <p className="text-sm font-bold text-ink flex items-center gap-1.5">
                             <span>{selectedGuide.tac_gia?.ho_ten || 'Thành viên TripMate'}</span>
@@ -921,13 +917,12 @@ export default function GuidesPage() {
                               key={c.id}
                               className="p-3.5 rounded-2xl bg-surface-soft flex items-start gap-3"
                             >
-                              <img
-                                src={
-                                  c.tai_khoan?.anh_dai_dien ||
-                                  'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100'
-                                }
-                                alt={c.tai_khoan?.ho_ten || 'User'}
-                                className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                              <UserAvatar
+                                src={c.tai_khoan?.anh_dai_dien}
+                                name={c.tai_khoan?.ho_ten || 'User'}
+                                sizeClass="w-8 h-8"
+                                textClass="text-[11px]"
+                                className="border border-slate-200"
                               />
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center justify-between gap-2">

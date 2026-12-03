@@ -30,8 +30,8 @@ const upload = multer({
 const clearGuideCache = invalidateOnMutation(['guides:']);
 
 // Public: Xem danh sách & chi tiết cẩm nang (cache 2 phút)
-router.get('/', cacheResponse('guides:', 120_000), getGuides);
-router.get('/:id', cacheResponse('guides:', 120_000), getGuideById);
+router.get('/', cacheResponse('guides:', 600_000), getGuides);
+router.get('/:id', cacheResponse('guides:', 600_000), getGuideById);
 
 // Private (Khách hàng / Admin): Upload ảnh, đăng cẩm nang, bình luận, chia sẻ, xóa
 router.post('/upload', authenticate, upload.single('image'), uploadGuideImage);

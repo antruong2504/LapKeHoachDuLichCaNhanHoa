@@ -1,9 +1,17 @@
 import fs from 'fs';
 import path from 'path';
+import ExcelJS from 'exceljs';
 import prisma from '../config/db.js';
 import { removeDiacritics } from './categoryController.js';
 import { uploadImageToSupabase } from '../config/supabase.js';
 import { scoreDestinationSearch } from '../utils/vietnameseSearch.js';
+import { getOrSetCache, invalidateCache } from '../utils/memoryCache.js';
+
+const PROVINCE_CACHE_TTL_MS = 5 * 60 * 1000;
+const invalidateReferenceCaches = () => {
+  invalidateCache('provinces:');
+  invalidateCache('categories:');
+};
 
 // Helper format địa điểm
 const formatDestination = (d) => {
@@ -75,24 +83,29 @@ const formatDestination = (d) => {
 // @route GET /api/destinations/provinces hoặc GET /api/provinces
 export const getProvinces = async (req, res) => {
   try {
-    const provinces = await prisma.tinh_thanh_phos.findMany({
-      orderBy: { ten_tinh_thanh: 'asc' },
-      include: {
-        _count: {
-          select: {
-            dia_diems: { where: { trang_thai: 'hien_thi' } },
+    const data = await getOrSetCache('provinces:all', PROVINCE_CACHE_TTL_MS, async () => {
+      const provinces = await prisma.tinh_thanh_phos.findMany({
+        orderBy: { ten_tinh_thanh: 'asc' },
+        include: {
+          _count: {
+            select: {
+              dia_diems: { where: { trang_thai: 'hien_thi' } },
+            },
           },
         },
-      },
-    });
-    res.json({
-      success: true,
-      data: provinces.map((p) => ({
+      });
+      return provinces.map((p) => ({
         id: p.id.toString(),
         ten_tinh_thanh: p.ten_tinh_thanh,
         ma_tinh_thanh: p.ma_tinh_thanh,
         so_dia_diem: p._count?.dia_diems || 0,
-      })),
+      }));
+    });
+
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json({
+      success: true,
+      data,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -202,6 +215,8 @@ export const getDestinations = async (req, res) => {
 
     let total = 0;
     let destinations = [];
+    let totalFeatured = 0;
+    let avgRating = 0;
 
     if (hasSearch) {
       // Lấy các ứng viên khớp bộ lọc tỉnh/danh mục, chấm điểm liên quan và phân trang chuẩn xác
@@ -221,9 +236,20 @@ export const getDestinations = async (req, res) => {
       }
 
       total = scored.length;
+      totalFeatured = scored.filter((item) => item.dest.noi_bat).length;
+      const allReviews = scored.flatMap((item) => item.dest.danh_gias || []);
+      avgRating =
+        allReviews.length > 0
+          ? Number(
+              (
+                allReviews.reduce((sum, g) => sum + Number(g.so_sao || 0), 0) /
+                allReviews.length
+              ).toFixed(2)
+            )
+          : 0;
       destinations = scored.slice(skip, skip + limit).map((item) => item.dest);
     } else {
-      [total, destinations] = await Promise.all([
+      const [cnt, list, featCnt, ratingAgg] = await Promise.all([
         prisma.dia_diems.count({ where }),
         prisma.dia_diems.findMany({
           where,
@@ -232,7 +258,18 @@ export const getDestinations = async (req, res) => {
           orderBy,
           include: includeObj,
         }),
+        prisma.dia_diems.count({ where: { ...where, noi_bat: true } }),
+        prisma.danh_gias.aggregate({
+          _avg: { so_sao: true },
+          where: { dia_diem: where },
+        }),
       ]);
+      total = cnt;
+      destinations = list;
+      totalFeatured = featCnt;
+      avgRating = ratingAgg._avg?.so_sao
+        ? Number(Number(ratingAgg._avg.so_sao).toFixed(2))
+        : 0;
     }
 
     const formatted = destinations.map(formatDestination);
@@ -241,6 +278,10 @@ export const getDestinations = async (req, res) => {
       success: true,
       message: 'Lấy danh sách địa điểm thành công',
       data: formatted,
+      stats: {
+        total_featured: totalFeatured,
+        avg_rating: avgRating,
+      },
       pagination: {
         page,
         limit,
@@ -413,6 +454,7 @@ export const createDestination = async (req, res) => {
         dia_diem_hinh_anhs: true,
       },
     });
+    invalidateReferenceCaches();
 
     res.status(201).json({
       success: true,
@@ -541,6 +583,7 @@ export const updateDestination = async (req, res) => {
         dia_diem_hinh_anhs: true,
       },
     });
+    invalidateReferenceCaches();
 
     res.json({
       success: true,
@@ -552,35 +595,33 @@ export const updateDestination = async (req, res) => {
   }
 };
 
-// @desc  Admin bật/tắt cờ nổi bật nhanh chóng (PB19, UI_27)
+// @desc  Admin bật/tắt cờ nổi bật nhanh chóng (PB19, UI_27) - 1 query tối ưu cho Cloud DB
 // @route PATCH /api/destinations/:id/toggle-featured
 export const toggleFeatured = async (req, res) => {
   try {
     const id = BigInt(req.params.id);
-    const existing = await prisma.dia_diems.findUnique({ where: { id } });
+    const affected = await prisma.$executeRaw`
+      UPDATE dia_diems
+      SET noi_bat = NOT noi_bat,
+          phien_ban = phien_ban + 1,
+          updated_at = NOW()
+      WHERE id = ${id}
+    `;
 
-    if (!existing) {
+    if (!affected) {
       return res.status(404).json({
         success: false,
         message: 'Địa điểm du lịch không tồn tại',
       });
     }
 
-    const updated = await prisma.dia_diems.update({
-      where: { id },
-      data: {
-        noi_bat: !existing.noi_bat,
-        phien_ban: existing.phien_ban + 1,
-      },
-    });
+    invalidateCache('destinations:');
 
     res.json({
       success: true,
-      message: `Đã ${updated.noi_bat ? 'bật' : 'tắt'} trạng thái nổi bật cho "${updated.ten_dia_diem}"`,
+      message: 'Đã cập nhật trạng thái nổi bật thành công',
       data: {
-        id: updated.id.toString(),
-        noi_bat: updated.noi_bat,
-        phien_ban: updated.phien_ban,
+        id: id.toString(),
       },
     });
   } catch (error) {
@@ -610,6 +651,7 @@ export const deleteDestination = async (req, res) => {
         phien_ban: existing.phien_ban + 1,
       },
     });
+    invalidateReferenceCaches();
 
     res.json({
       success: true,
@@ -645,6 +687,7 @@ export const restoreDestination = async (req, res) => {
         phien_ban: existing.phien_ban + 1,
       },
     });
+    invalidateReferenceCaches();
 
     res.json({
       success: true,
@@ -702,5 +745,685 @@ export const uploadDestinationImage = async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const normalizeImportImageUrl = (raw) => {
+  const val = String(raw || '').trim();
+  if (!val) return '';
+  return val.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, '');
+};
+
+const parseImportPrice = (raw) => {
+  if (raw === null || raw === undefined || raw === '') return 0;
+  if (typeof raw === 'number') return Number.isFinite(raw) && raw >= 0 ? Math.round(raw) : NaN;
+  const s = String(raw).trim().toLowerCase();
+  if (s === 'miễn phí' || s === 'mien phi' || s === 'free') return 0;
+  const digits = s.replace(/[^\d.-]/g, '');
+  const n = Number(digits);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : NaN;
+};
+
+const parseImportBool = (raw) => {
+  if (typeof raw === 'boolean') return raw;
+  const s = removeDiacritics(String(raw || ''));
+  return s === 'co' || s === 'true' || s === '1' || s === 'yes';
+};
+
+// @desc  Admin nhập hàng loạt địa điểm từ file CSV/JSON (hỗ trợ dryRun xem trước)
+// @route POST /api/destinations/bulk-import
+export const bulkImportDestinations = async (req, res) => {
+  try {
+    const { items, mode = 'skip', dryRun = false } = req.body || {};
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Danh sách địa điểm nhập vào đang trống',
+      });
+    }
+    if (items.length > 500) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mỗi lần chỉ nhập tối đa 500 địa điểm để đảm bảo ổn định',
+      });
+    }
+
+    const [provinces, categories, existingDests] = await Promise.all([
+      prisma.tinh_thanh_phos.findMany(),
+      prisma.danh_mucs.findMany(),
+      prisma.dia_diems.findMany({
+        select: { id: true, tinh_thanh_id: true, ten_dia_diem: true, phien_ban: true },
+      }),
+    ]);
+
+    const provByNorm = new Map();
+    for (const p of provinces) {
+      provByNorm.set(removeDiacritics(p.ten_tinh_thanh), p);
+    }
+
+    const findProvince = (rawProv) => {
+      const s = removeDiacritics(String(rawProv || ''));
+      if (!s) return null;
+      if (provByNorm.has(s)) return provByNorm.get(s);
+      for (const p of provinces) {
+        const raw = p.ten_tinh_thanh || '';
+        const paren = raw.match(/^(.*?)\((.*?)\)$/);
+        const candidates = paren
+          ? [removeDiacritics(paren[1]), removeDiacritics(paren[2]), removeDiacritics(raw)]
+          : [removeDiacritics(raw)];
+        if (candidates.some((c) => c === s)) return p;
+      }
+      return null;
+    };
+
+    const catByNorm = new Map();
+    for (const c of categories) {
+      catByNorm.set(removeDiacritics(c.ten_danh_muc), c);
+    }
+
+    const existingMap = new Map();
+    for (const d of existingDests) {
+      existingMap.set(`${d.tinh_thanh_id}_${removeDiacritics(d.ten_dia_diem)}`, d);
+    }
+
+    const seenInFile = new Set();
+    const evaluatedRows = items.map((raw, idx) => {
+      const rowNum = raw.rowNumber || idx + 1;
+      const ten = String(raw.ten_dia_diem || '').trim();
+      const tinhRaw = String(raw.tinh_thanh || '').trim();
+      const diaChi = String(raw.dia_chi || '').trim();
+      const lat = Number(raw.vi_do);
+      const lng = Number(raw.kinh_do);
+      const giaVe = parseImportPrice(raw.gia_tham_quan ?? raw.gia_ve);
+
+      if (!ten) {
+        return { rowNumber: rowNum, ten_dia_diem: '(Trống)', tinh_thanh: tinhRaw, status: 'error', message: 'Thiếu tên địa điểm' };
+      }
+      const matchedProv = findProvince(tinhRaw);
+      if (!tinhRaw) {
+        return { rowNumber: rowNum, ten_dia_diem: ten, tinh_thanh: '', status: 'error', message: 'Thiếu Tỉnh / Thành phố' };
+      }
+      if (!matchedProv) {
+        return { rowNumber: rowNum, ten_dia_diem: ten, tinh_thanh: tinhRaw, status: 'error', message: `Tỉnh/thành "${tinhRaw}" không tồn tại hoặc sai chính tả` };
+      }
+      if (!diaChi) {
+        return { rowNumber: rowNum, ten_dia_diem: ten, tinh_thanh: matchedProv.ten_tinh_thanh, status: 'error', message: 'Thiếu địa chỉ' };
+      }
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+        return { rowNumber: rowNum, ten_dia_diem: ten, tinh_thanh: matchedProv.ten_tinh_thanh, status: 'error', message: 'Vĩ độ / Kinh độ không hợp lệ' };
+      }
+      if (Number.isNaN(giaVe)) {
+        return { rowNumber: rowNum, ten_dia_diem: ten, tinh_thanh: matchedProv.ten_tinh_thanh, status: 'error', message: 'Giá vé phải là số >= 0 hoặc "Miễn phí"' };
+      }
+
+      const fileKey = `${matchedProv.id}_${removeDiacritics(ten)}`;
+      if (seenInFile.has(fileKey)) {
+        return { rowNumber: rowNum, ten_dia_diem: ten, tinh_thanh: matchedProv.ten_tinh_thanh, status: 'skip', message: 'Trùng lặp ngay trong file tải lên' };
+      }
+      seenInFile.add(fileKey);
+
+      const catNames = String(raw.danh_mucs || '')
+        .split(/[;,]/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const catIds = [];
+      const unknownCats = [];
+      for (const cn of catNames) {
+        const foundCat = catByNorm.get(removeDiacritics(cn));
+        if (foundCat) {
+          if (!catIds.includes(foundCat.id)) catIds.push(foundCat.id);
+        } else {
+          unknownCats.push(cn);
+        }
+      }
+
+      if (unknownCats.length > 0) {
+        return {
+          rowNumber: rowNum,
+          ten_dia_diem: ten,
+          tinh_thanh: matchedProv.ten_tinh_thanh,
+          status: 'error',
+          message: `Danh mục không tồn tại: ${unknownCats.join(', ')}`,
+        };
+      }
+
+      const galleryItems = Array.isArray(raw.hinh_anhs)
+        ? raw.hinh_anhs
+            .map((u) => {
+              if (typeof u === 'string') {
+                const [urlPart, ...capParts] = u.split('|');
+                return {
+                  duong_dan: normalizeImportImageUrl(urlPart),
+                  mo_ta: capParts.join('|').trim() || null,
+                };
+              }
+              return {
+                duong_dan: normalizeImportImageUrl(u?.duong_dan),
+                mo_ta: String(u?.mo_ta || '').trim() || null,
+              };
+            })
+            .filter((g) => g.duong_dan)
+        : String(raw.hinh_anhs || '')
+            .split(/[;\n]/)
+            .map((entry) => {
+              const [urlPart, ...capParts] = entry.split('|');
+              return {
+                duong_dan: normalizeImportImageUrl(urlPart),
+                mo_ta: capParts.join('|').trim() || null,
+              };
+            })
+            .filter((g) => g.duong_dan);
+
+      const experiences = Array.isArray(raw.trai_nghiem_noi_bat)
+        ? raw.trai_nghiem_noi_bat.map((s) => String(s).trim()).filter(Boolean).slice(0, 4)
+        : String(raw.trai_nghiem_noi_bat || '')
+            .split(/[;\n|]/)
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 4);
+
+      const payload = {
+        tinh_thanh_id: matchedProv.id,
+        ten_dia_diem: ten,
+        mo_ta_ngan: String(raw.mo_ta_ngan || '').trim() || `Khám phá ${ten} tại ${matchedProv.ten_tinh_thanh}`,
+        mo_ta_chi_tiet: String(raw.mo_ta_chi_tiet || '').trim() || null,
+        dia_chi: diaChi,
+        vi_do: lat,
+        kinh_do: lng,
+        gia_tham_quan: giaVe,
+        thoi_diem_ly_tuong: String(raw.thoi_diem_ly_tuong || '').trim() || null,
+        trai_nghiem_noi_bat: experiences.length > 0 ? experiences : null,
+        anh_dai_dien: normalizeImportImageUrl(raw.anh_dai_dien) || galleryItems[0]?.duong_dan || '/stitch-assets/25470.png',
+        noi_bat: parseImportBool(raw.noi_bat),
+        catIds,
+        galleryItems,
+      };
+
+      const existing = existingMap.get(fileKey);
+      if (existing) {
+        if (mode === 'update') {
+          return {
+            rowNumber: rowNum,
+            ten_dia_diem: ten,
+            tinh_thanh: matchedProv.ten_tinh_thanh,
+            status: 'update',
+            message: 'Sẽ cập nhật đè bản ghi hiện có',
+            existingId: existing.id,
+            existingVersion: existing.phien_ban,
+            payload,
+          };
+        }
+        return {
+          rowNumber: rowNum,
+          ten_dia_diem: ten,
+          tinh_thanh: matchedProv.ten_tinh_thanh,
+          status: 'skip',
+          message: 'Đã tồn tại trong hệ thống (bỏ qua)',
+        };
+      }
+
+      return {
+        rowNumber: rowNum,
+        ten_dia_diem: ten,
+        tinh_thanh: matchedProv.ten_tinh_thanh,
+        status: 'create',
+        message: 'Hợp lệ — thêm mới',
+        payload,
+      };
+    });
+
+    const summary = {
+      total: evaluatedRows.length,
+      create: evaluatedRows.filter((r) => r.status === 'create').length,
+      update: evaluatedRows.filter((r) => r.status === 'update').length,
+      skip: evaluatedRows.filter((r) => r.status === 'skip').length,
+      error: evaluatedRows.filter((r) => r.status === 'error').length,
+    };
+
+    if (dryRun) {
+      return res.json({
+        success: true,
+        message: `Đã kiểm tra ${summary.total} dòng dữ liệu`,
+        data: {
+          summary,
+          rows: evaluatedRows.map(({ payload, existingId, existingVersion, ...rest }) => rest),
+        },
+      });
+    }
+
+    const toCreate = evaluatedRows.filter((r) => r.status === 'create');
+    const toUpdate = evaluatedRows.filter((r) => r.status === 'update');
+
+    const BATCH_SIZE = 20;
+    for (let i = 0; i < toCreate.length; i += BATCH_SIZE) {
+      const chunk = toCreate.slice(i, i + BATCH_SIZE);
+      await prisma.$transaction(
+        chunk.map((row) =>
+          prisma.dia_diems.create({
+            data: {
+              tinh_thanh_id: row.payload.tinh_thanh_id,
+              ten_dia_diem: row.payload.ten_dia_diem,
+              mo_ta_ngan: row.payload.mo_ta_ngan,
+              mo_ta_chi_tiet: row.payload.mo_ta_chi_tiet,
+              dia_chi: row.payload.dia_chi,
+              vi_do: row.payload.vi_do,
+              kinh_do: row.payload.kinh_do,
+              gia_tham_quan: row.payload.gia_tham_quan,
+              thoi_diem_ly_tuong: row.payload.thoi_diem_ly_tuong,
+              trai_nghiem_noi_bat: row.payload.trai_nghiem_noi_bat,
+              anh_dai_dien: row.payload.anh_dai_dien,
+              noi_bat: row.payload.noi_bat,
+              trang_thai: 'hien_thi',
+              phien_ban: 1,
+              dia_diem_danh_mucs:
+                row.payload.catIds.length > 0
+                  ? { create: row.payload.catIds.map((cid) => ({ danh_muc_id: cid })) }
+                  : undefined,
+              dia_diem_hinh_anhs:
+                row.payload.galleryItems.length > 0
+                  ? {
+                      create: row.payload.galleryItems.map((img, idx) => ({
+                        duong_dan: img.duong_dan,
+                        mo_ta: img.mo_ta,
+                        thu_tu: idx + 1,
+                      })),
+                    }
+                  : undefined,
+            },
+          })
+        )
+      );
+    }
+
+    for (let i = 0; i < toUpdate.length; i += BATCH_SIZE) {
+      const chunk = toUpdate.slice(i, i + BATCH_SIZE);
+      await prisma.$transaction(
+        chunk.map((row) =>
+          prisma.dia_diems.update({
+            where: { id: row.existingId },
+            data: {
+              mo_ta_ngan: row.payload.mo_ta_ngan,
+              mo_ta_chi_tiet: row.payload.mo_ta_chi_tiet,
+              dia_chi: row.payload.dia_chi,
+              vi_do: row.payload.vi_do,
+              kinh_do: row.payload.kinh_do,
+              gia_tham_quan: row.payload.gia_tham_quan,
+              thoi_diem_ly_tuong: row.payload.thoi_diem_ly_tuong,
+              trai_nghiem_noi_bat: row.payload.trai_nghiem_noi_bat,
+              anh_dai_dien: row.payload.anh_dai_dien,
+              noi_bat: row.payload.noi_bat,
+              trang_thai: 'hien_thi',
+              phien_ban: row.existingVersion + 1,
+              ...(row.payload.catIds.length > 0
+                ? {
+                    dia_diem_danh_mucs: {
+                      deleteMany: {},
+                      create: row.payload.catIds.map((cid) => ({ danh_muc_id: cid })),
+                    },
+                  }
+                : {}),
+              ...(row.payload.galleryItems.length > 0
+                ? {
+                    dia_diem_hinh_anhs: {
+                      deleteMany: {},
+                      create: row.payload.galleryItems.map((img, idx) => ({
+                        duong_dan: img.duong_dan,
+                        mo_ta: img.mo_ta,
+                        thu_tu: idx + 1,
+                      })),
+                    },
+                  }
+                : {}),
+            },
+          })
+        )
+      );
+    }
+
+    invalidateReferenceCaches();
+    invalidateCache('destinations:');
+
+    res.status(201).json({
+      success: true,
+      message: `Nhập hoàn tất: thêm mới ${toCreate.length}, cập nhật ${toUpdate.length}, bỏ qua ${summary.skip}, lỗi ${summary.error}.`,
+      data: {
+        summary,
+        rows: evaluatedRows.map(({ payload, existingId, existingVersion, ...rest }) => rest),
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc  Admin tải file Excel mẫu (.xlsx) có sẵn Dropdown khóa dữ liệu Tỉnh/Nổi bật & Sheet Tham khảo
+// @route GET /api/destinations/import-template
+export const downloadImportTemplateXlsx = async (req, res) => {
+  try {
+    const [provinces, categories] = await Promise.all([
+      prisma.tinh_thanh_phos.findMany({ orderBy: { ten_tinh_thanh: 'asc' } }),
+      prisma.danh_mucs.findMany({
+        include: { nhom_danh_muc: true },
+        orderBy: [{ nhom_danh_muc_id: 'asc' }, { id: 'asc' }],
+      }),
+    ]);
+
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'TripMate';
+    workbook.created = new Date();
+
+    const sheet = workbook.addWorksheet('Nhap_Dia_Diem', {
+      views: [{ state: 'frozen', ySplit: 1 }],
+    });
+    const refSheet = workbook.addWorksheet('Tham_Khao');
+
+    // Sheet 2: Danh sách Tỉnh & Danh mục chuẩn từ DB
+    refSheet.columns = [
+      { header: 'Tỉnh / Thành phố hợp lệ', key: 'tinh', width: 30 },
+      { header: '', key: 'gap', width: 4 },
+      { header: 'Danh mục hợp lệ (cách nhau dấu ;)', key: 'danh_muc', width: 36 },
+      { header: 'Nhóm danh mục', key: 'nhom', width: 28 },
+    ];
+    refSheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+    refSheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+
+    const maxRefRows = Math.max(provinces.length, categories.length);
+    for (let i = 0; i < maxRefRows; i += 1) {
+      refSheet.addRow({
+        tinh: provinces[i]?.ten_tinh_thanh || '',
+        gap: '',
+        danh_muc: categories[i]?.ten_danh_muc || '',
+        nhom: categories[i]?.nhom_danh_muc?.ten_nhom || '',
+      });
+    }
+
+    // Sheet 1: Bảng nhập liệu 14 cột
+    sheet.columns = [
+      { header: 'Tên địa điểm *', key: 'ten_dia_diem', width: 32 },
+      { header: 'Tỉnh / Thành phố *', key: 'tinh_thanh', width: 26 },
+      { header: 'Danh mục', key: 'danh_mucs', width: 34 },
+      { header: 'Mô tả ngắn', key: 'mo_ta_ngan', width: 36 },
+      { header: 'Mô tả chi tiết', key: 'mo_ta_chi_tiet', width: 42 },
+      { header: 'Địa chỉ *', key: 'dia_chi', width: 36 },
+      { header: 'Vĩ độ *', key: 'vi_do', width: 14 },
+      { header: 'Kinh độ *', key: 'kinh_do', width: 14 },
+      { header: 'Giá vé (VNĐ)', key: 'gia_tham_quan', width: 16 },
+      { header: 'Thời điểm lý tưởng', key: 'thoi_diem_ly_tuong', width: 28 },
+      { header: 'Trải nghiệm nổi bật', key: 'trai_nghiem_noi_bat', width: 42 },
+      { header: 'Nổi bật', key: 'noi_bat', width: 12 },
+      { header: 'Ảnh đại diện', key: 'anh_dai_dien', width: 36 },
+      { header: 'Hình ảnh phụ & Chú thích', key: 'hinh_anhs', width: 44 },
+    ];
+
+    const headerRow = sheet.getRow(1);
+    headerRow.height = 28;
+    headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+    headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+    headerRow.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+
+    const sampleProv =
+      provinces.find((p) => p.ten_tinh_thanh.includes('Hà Nội'))?.ten_tinh_thanh ||
+      provinces[0]?.ten_tinh_thanh ||
+      'Hà Nội';
+    const sampleCat1 = categories[0]?.ten_danh_muc || 'Di tích lịch sử';
+    const sampleCat2 = categories[1]?.ten_danh_muc || sampleCat1;
+
+    sheet.addRow({
+      ten_dia_diem: 'Hồ Hoàn Kiếm & Đền Ngọc Sơn',
+      tinh_thanh: sampleProv,
+      danh_mucs: `${sampleCat1}; ${sampleCat2}`,
+      mo_ta_ngan: 'Trái tim văn hóa lịch sử giữa lòng Thủ đô.',
+      mo_ta_chi_tiet: 'Khu di tích lịch sử nổi tiếng với cầu Thê Húc đỏ rực và Tháp Rùa.',
+      dia_chi: 'Phố Đinh Tiên Hoàng, Quận Hoàn Kiếm, Hà Nội',
+      vi_do: 21.0288,
+      kinh_do: 105.8525,
+      gia_tham_quan: 30000,
+      thoi_diem_ly_tuong: 'Tháng 9 - Tháng 11 (06:00 - 09:00)',
+      trai_nghiem_noi_bat: 'Đi bộ quanh hồ; Check-in cầu Thê Húc; Thưởng thức kem Tràng Tiền',
+      noi_bat: 'Có',
+      anh_dai_dien: 'https://images.unsplash.com/photo-1555921015-5532091f6026?w=800',
+      hinh_anhs: 'https://images.unsplash.com/photo-1509030450996-dd1a26dda07a?w=800 | Toàn cảnh buổi sáng',
+    });
+
+    // Khóa sheet Tham_Khao để tránh sửa nhầm danh sách chuẩn
+    await refSheet.protect('tripmate-lock', {
+      selectLockedCells: true,
+      selectUnlockedCells: true,
+    });
+
+    // Data Validation khóa chặt mọi trường có thể kiểm soát cho 300 dòng nhập liệu
+    const provRange = `'Tham_Khao'!$A$2:$A$${Math.max(2, provinces.length + 1)}`;
+    const catRange = `'Tham_Khao'!$C$2:$C$${Math.max(2, categories.length + 1)}`;
+
+    for (let r = 2; r <= 300; r += 1) {
+      sheet.getCell(`A${r}`).dataValidation = {
+        type: 'textLength',
+        operator: 'between',
+        allowBlank: false,
+        formulae: [2, 100],
+        showErrorMessage: true,
+        errorStyle: 'stop',
+        errorTitle: 'Tên địa điểm không hợp lệ',
+        error: 'Tên địa điểm phải dài từ 2 đến 100 ký tự.',
+      };
+      sheet.getCell(`B${r}`).dataValidation = {
+        type: 'list',
+        allowBlank: false,
+        formulae: [provRange],
+        showErrorMessage: true,
+        errorStyle: 'stop',
+        errorTitle: 'Tỉnh / Thành phố không hợp lệ',
+        error: 'Vui lòng chọn đúng Tỉnh / Thành phố từ danh sách thả xuống.',
+      };
+      sheet.getCell(`C${r}`).dataValidation = {
+        type: 'list',
+        allowBlank: true,
+        formulae: [catRange],
+        showErrorMessage: true,
+        errorStyle: 'warning',
+        errorTitle: 'Lưu ý Danh mục',
+        error: 'Nên chọn đúng tên Danh mục từ danh sách (hoặc nhập nhiều danh mục cách nhau dấu ; đúng tên ở sheet Tham_Khao).',
+      };
+      sheet.getCell(`D${r}`).dataValidation = {
+        type: 'textLength',
+        operator: 'lessThanOrEqual',
+        allowBlank: true,
+        formulae: [300],
+        showErrorMessage: true,
+        errorStyle: 'stop',
+        errorTitle: 'Mô tả ngắn quá dài',
+        error: 'Mô tả ngắn tối đa 300 ký tự.',
+      };
+      sheet.getCell(`F${r}`).dataValidation = {
+        type: 'textLength',
+        operator: 'between',
+        allowBlank: false,
+        formulae: [3, 255],
+        showErrorMessage: true,
+        errorStyle: 'stop',
+        errorTitle: 'Địa chỉ không hợp lệ',
+        error: 'Địa chỉ phải từ 3 đến 255 ký tự.',
+      };
+      sheet.getCell(`G${r}`).dataValidation = {
+        type: 'decimal',
+        operator: 'between',
+        allowBlank: false,
+        formulae: [-90, 90],
+        showErrorMessage: true,
+        errorStyle: 'stop',
+        errorTitle: 'Vĩ độ không hợp lệ',
+        error: 'Vĩ độ phải là số nằm trong khoảng -90 đến 90.',
+      };
+      sheet.getCell(`H${r}`).dataValidation = {
+        type: 'decimal',
+        operator: 'between',
+        allowBlank: false,
+        formulae: [-180, 180],
+        showErrorMessage: true,
+        errorStyle: 'stop',
+        errorTitle: 'Kinh độ không hợp lệ',
+        error: 'Kinh độ phải là số nằm trong khoảng -180 đến 180.',
+      };
+      sheet.getCell(`I${r}`).dataValidation = {
+        type: 'whole',
+        operator: 'greaterThanOrEqual',
+        allowBlank: true,
+        formulae: [0],
+        showErrorMessage: true,
+        errorStyle: 'stop',
+        errorTitle: 'Giá vé không hợp lệ',
+        error: 'Giá vé phải là số nguyên >= 0 (nhập 0 nếu miễn phí).',
+      };
+      sheet.getCell(`J${r}`).dataValidation = {
+        type: 'textLength',
+        operator: 'lessThanOrEqual',
+        allowBlank: true,
+        formulae: [150],
+        showErrorMessage: true,
+        errorStyle: 'stop',
+        errorTitle: 'Thời điểm lý tưởng quá dài',
+        error: 'Thời điểm lý tưởng tối đa 150 ký tự.',
+      };
+      sheet.getCell(`L${r}`).dataValidation = {
+        type: 'list',
+        allowBlank: true,
+        formulae: ['"Có,Không"'],
+        showErrorMessage: true,
+        errorStyle: 'stop',
+        errorTitle: 'Giá trị không hợp lệ',
+        error: 'Chỉ được chọn "Có" hoặc "Không".',
+      };
+      sheet.getCell(`M${r}`).dataValidation = {
+        type: 'custom',
+        allowBlank: true,
+        formulae: [`OR(LEFT(M${r},7)="http://",LEFT(M${r},8)="https://",LEFT(M${r},1)="/")`],
+        showErrorMessage: true,
+        errorStyle: 'stop',
+        errorTitle: 'Đường dẫn ảnh không hợp lệ',
+        error: 'Ảnh đại diện phải bắt đầu bằng https://, http:// hoặc /.',
+      };
+    }
+
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="tripmate-mau-nhap-dia-diem.xlsx"'
+    );
+    await workbook.xlsx.write(res);
+    res.end();
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const EXCEL_HEADER_MAP = {
+  'ten dia diem': 'ten_dia_diem',
+  'ten dia diem *': 'ten_dia_diem',
+  'ten_dia_diem': 'ten_dia_diem',
+  'tinh / thanh pho': 'tinh_thanh',
+  'tinh / thanh pho *': 'tinh_thanh',
+  'tinh_thanh': 'tinh_thanh',
+  'danh muc': 'danh_mucs',
+  'danh_mucs': 'danh_mucs',
+  'mo ta ngan': 'mo_ta_ngan',
+  'mo_ta_ngan': 'mo_ta_ngan',
+  'mo ta chi tiet': 'mo_ta_chi_tiet',
+  'mo_ta_chi_tiet': 'mo_ta_chi_tiet',
+  'dia chi': 'dia_chi',
+  'dia chi *': 'dia_chi',
+  'dia_chi': 'dia_chi',
+  'vi do': 'vi_do',
+  'vi do *': 'vi_do',
+  'vi_do': 'vi_do',
+  'kinh do': 'kinh_do',
+  'kinh do *': 'kinh_do',
+  'kinh_do': 'kinh_do',
+  'gia ve (vnd)': 'gia_tham_quan',
+  'gia ve': 'gia_tham_quan',
+  'gia_tham_quan': 'gia_tham_quan',
+  'thoi diem ly tuong': 'thoi_diem_ly_tuong',
+  'thoi_diem_ly_tuong': 'thoi_diem_ly_tuong',
+  'trai nghiem noi bat': 'trai_nghiem_noi_bat',
+  'trai_nghiem_noi_bat': 'trai_nghiem_noi_bat',
+  'noi bat': 'noi_bat',
+  'noi_bat': 'noi_bat',
+  'anh dai dien': 'anh_dai_dien',
+  'anh_dai_dien': 'anh_dai_dien',
+  'hinh anh phu & chu thich': 'hinh_anhs',
+  'hinh anh phu': 'hinh_anhs',
+  'hinh_anhs': 'hinh_anhs',
+};
+
+const cellToText = (val) => {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'object') {
+    if (val.text) return String(val.text).trim();
+    if (Array.isArray(val.richText)) return val.richText.map((t) => t.text).join('').trim();
+    if (val.result !== undefined) return String(val.result).trim();
+  }
+  return String(val).trim();
+};
+
+// @desc  Admin parse file Excel (.xlsx) tải lên thành danh sách item chuẩn
+// @route POST /api/destinations/import-parse
+export const parseImportExcelFile = async (req, res) => {
+  try {
+    if (!req.file?.buffer) {
+      return res.status(400).json({
+        success: false,
+        message: 'Vui lòng chọn file Excel (.xlsx) để tải lên',
+      });
+    }
+
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(req.file.buffer);
+    const worksheet = workbook.getWorksheet('Nhap_Dia_Diem') || workbook.worksheets[0];
+    if (!worksheet) {
+      return res.status(400).json({
+        success: false,
+        message: 'File Excel không có trang tính hợp lệ',
+      });
+    }
+
+    const headerRow = worksheet.getRow(1);
+    const colFieldMap = {};
+    headerRow.eachCell((cell, colNumber) => {
+      const mapped = EXCEL_HEADER_MAP[removeDiacritics(cellToText(cell.value))];
+      if (mapped) colFieldMap[colNumber] = mapped;
+    });
+
+    if (!Object.values(colFieldMap).includes('ten_dia_diem')) {
+      return res.status(400).json({
+        success: false,
+        message: 'Không tìm thấy cột "Tên địa điểm". Vui lòng dùng đúng file mẫu .xlsx của hệ thống.',
+      });
+    }
+
+    const items = [];
+    worksheet.eachRow((row, rowNumber) => {
+      if (rowNumber === 1) return;
+      const obj = { rowNumber };
+      let hasData = false;
+      Object.entries(colFieldMap).forEach(([colIdx, field]) => {
+        const textVal = cellToText(row.getCell(Number(colIdx)).value);
+        if (textVal !== '') hasData = true;
+        obj[field] = textVal;
+      });
+      if (hasData) items.push(obj);
+    });
+
+    res.json({
+      success: true,
+      message: `Đã đọc ${items.length} dòng từ file Excel`,
+      data: { items },
+    });
+  } catch (error) {
+    res.status(400).json({
+      success: false,
+      message: 'Không thể đọc file Excel. Vui lòng kiểm tra định dạng .xlsx hợp lệ.',
+    });
   }
 };

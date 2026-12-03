@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import adminService from '../../services/adminService';
+import { toast } from '../../utils/toast';
 import {
   Star,
   Search,
@@ -13,6 +15,13 @@ import {
   ChevronRight,
   MessageSquare,
   RefreshCw,
+  Download,
+  MapPin,
+  AlertTriangle,
+  ShieldCheck,
+  Clock,
+  ExternalLink,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 const QUICK_REVIEW_DELETE_REASONS = [
@@ -25,10 +34,10 @@ export default function AdminReviewsPage() {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [starFilter, setStarFilter] = useState('');
+  const [sortBy, setSortBy] = useState('newest'); // 'newest' | 'lowest' | 'highest'
   const [searchTerm, setSearchTerm] = useState('');
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
-  const [toastMsg, setToastMsg] = useState('');
 
   // Modal Xem chi tiết (UI_38)
   const [viewingReview, setViewingReview] = useState(null);
@@ -39,9 +48,32 @@ export default function AdminReviewsPage() {
   const [deleteError, setDeleteError] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const showToast = (msg) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(''), 4000);
+  const handleExportCsv = () => {
+    if (reviews.length === 0) {
+      toast.info('Không có dữ liệu đánh giá để xuất.');
+      return;
+    }
+    const headers = ['ID', 'Khach hang', 'Email', 'Dia diem', 'So sao', 'Noi dung', 'Thoi gian'];
+    const rows = reviews.map((r) => [
+      `#RV-${r.id}`,
+      `"${(r.tai_khoan?.ho_ten || '').replace(/"/g, '""')}"`,
+      r.tai_khoan?.email || '',
+      `"${(r.dia_diem?.ten_dia_diem || '').replace(/"/g, '""')}"`,
+      r.so_sao || 0,
+      `"${(r.noi_dung || '').replace(/"/g, '""')}"`,
+      r.created_at_vn || new Date(r.created_at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' }),
+    ]);
+    const csv = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `tripmate-danh-gia-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success('Đã xuất danh sách đánh giá (.CSV)');
   };
 
   const fetchReviews = async (targetPage = page, stars = starFilter, keyword = searchTerm) => {
@@ -89,7 +121,7 @@ export default function AdminReviewsPage() {
       if (res.success) {
         setReviews((prev) => prev.filter((r) => r.id !== deletingReview.id));
         setDeletingReview(null);
-        showToast('Đã xóa đánh giá và cập nhật lại điểm trung bình.');
+        toast.success('Đã xóa đánh giá và cập nhật lại điểm trung bình.');
       } else {
         throw new Error(res.message || 'Xóa đánh giá thất bại');
       }
@@ -109,30 +141,34 @@ export default function AdminReviewsPage() {
 
   return (
     <div className="space-y-6">
-      {toastMsg && (
-        <div className="fixed bottom-6 right-6 z-50 bg-emerald-600 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-sm font-semibold">
-          <CheckCircle2 className="w-5 h-5 shrink-0" />
-          <span>{toastMsg}</span>
-        </div>
-      )}
-
       {/* Breadcrumbs & Header Block (Stitch UI_37) */}
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-1.5 text-xs text-ink-muted">
-          <span>TripMate</span>
-          <span>›</span>
-          <span>Quản Trị Viên</span>
-          <span>›</span>
-          <span>Quản trị nội dung</span>
-          <span>›</span>
-          <span className="font-semibold text-brand">Quản lý đánh giá</span>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-1.5 text-xs text-ink-muted">
+            <span>TripMate</span>
+            <span>›</span>
+            <span>Quản Trị Viên</span>
+            <span>›</span>
+            <span>Quản trị nội dung</span>
+            <span>›</span>
+            <span className="font-semibold text-brand">Quản lý đánh giá</span>
+          </div>
+          <h1 className="text-2xl sm:text-[28px] font-bold text-ink tracking-tight">
+            Quản lý đánh giá &amp; phản hồi
+          </h1>
+          <p className="text-sm text-ink-muted max-w-2xl">
+            Kiểm duyệt, theo dõi và xử lý các đánh giá từ khách hàng về các địa điểm du lịch trên toàn hệ thống TripMate.
+          </p>
         </div>
-        <h1 className="text-2xl sm:text-[28px] font-bold text-ink tracking-tight">
-          Quản lý đánh giá &amp; phản hồi
-        </h1>
-        <p className="text-sm text-ink-muted max-w-2xl">
-          Kiểm duyệt, theo dõi và xử lý các đánh giá từ khách hàng về các địa điểm du lịch trên toàn hệ thống TripMate.
-        </p>
+
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white border border-slate-200 hover:border-brand text-ink text-xs sm:text-sm font-semibold shadow-2xs transition cursor-pointer self-start md:self-auto shrink-0"
+        >
+          <Download className="w-4 h-4 text-brand" />
+          <span>Xuất dữ liệu (.CSV)</span>
+        </button>
       </div>
 
       {/* 4 KPI Metrics Bento Grid (Stitch UI_37) */}
@@ -234,7 +270,7 @@ export default function AdminReviewsPage() {
           </button>
         </form>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <select
             value={starFilter}
             onChange={(e) => {
@@ -249,6 +285,16 @@ export default function AdminReviewsPage() {
                 {s} sao
               </option>
             ))}
+          </select>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            className="h-11 px-4 text-sm bg-surface-soft rounded-xl text-ink focus:outline-none font-medium cursor-pointer"
+          >
+            <option value="newest">Mới nhất trước</option>
+            <option value="lowest">Số sao thấp nhất trước</option>
+            <option value="highest">Số sao cao nhất trước</option>
           </select>
 
           <button
@@ -318,7 +364,13 @@ export default function AdminReviewsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
-                {reviews.map((r) => (
+                {[...reviews]
+                  .sort((a, b) => {
+                    if (sortBy === 'lowest') return Number(a.so_sao || 0) - Number(b.so_sao || 0);
+                    if (sortBy === 'highest') return Number(b.so_sao || 0) - Number(a.so_sao || 0);
+                    return 0;
+                  })
+                  .map((r) => (
                   <tr key={r.id} className="hover:bg-surface transition">
                     <td className="py-4 px-5">
                       <p className="font-semibold text-ink text-sm">
@@ -413,57 +465,208 @@ export default function AdminReviewsPage() {
 
       {/* MODAL XEM CHI TIẾT ĐÁNH GIÁ (UI_38) */}
       {viewingReview && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setViewingReview(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-5 max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full bg-surface-tint text-brand text-[11px] font-bold">
+                    Hiển thị công khai
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-surface-soft text-ink-muted text-[11px] font-mono font-semibold">
+                    #RV-{viewingReview.id}
+                  </span>
+                </div>
+                <h3 className="text-lg font-extrabold text-ink">Chi tiết đánh giá khách hàng</h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rv = viewingReview;
+                    setViewingReview(null);
+                    setDeletingReview(rv);
+                    setDeleteReason('');
+                    setDeleteError('');
+                  }}
+                  className="px-3.5 py-1.5 rounded-full bg-red-50 hover:bg-red-600 text-red-700 hover:text-white text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Xóa đánh giá</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewingReview(null)}
+                  className="w-8 h-8 rounded-full bg-surface-soft text-ink-muted hover:text-ink flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Reviewer & Destination */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-2xl bg-surface-soft flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-brand text-white text-xs font-bold flex items-center justify-center shrink-0">
+                  {(viewingReview.tai_khoan?.ho_ten || 'ND').slice(0, 2).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-ink truncate">
+                    {viewingReview.tai_khoan?.ho_ten || 'Người dùng'}
+                  </p>
+                  <p className="text-xs text-ink-muted truncate">{viewingReview.tai_khoan?.email}</p>
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-surface-soft flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[11px] text-ink-muted">Địa điểm đánh giá</p>
+                  <p className="text-sm font-bold text-brand truncate">
+                    {viewingReview.dia_diem?.ten_dia_diem || 'Địa điểm'}
+                  </p>
+                </div>
+                {viewingReview.dia_diem?.id && (
+                  <Link
+                    to={`/destinations/${viewingReview.dia_diem.id}`}
+                    target="_blank"
+                    className="w-8 h-8 rounded-full bg-white text-brand hover:bg-brand hover:text-white flex items-center justify-center shrink-0 transition"
+                    title="Xem trang địa điểm"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            {/* Star Rating & Content */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-xs font-bold">
+                  {[1, 2, 3, 4, 5].map((s) => (
+                    <Star
+                      key={s}
+                      className={`w-3.5 h-3.5 ${
+                        s <= Number(viewingReview.so_sao || 0)
+                          ? 'fill-amber-400 text-amber-500'
+                          : 'text-slate-300'
+                      }`}
+                    />
+                  ))}
+                  <span className="ml-1">{Number(viewingReview.so_sao || 0).toFixed(1)} / 5.0</span>
+                </div>
+
+                <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
+                  <Clock className="w-3.5 h-3.5 text-brand" />
+                  {viewingReview.created_at_vn ||
+                    new Date(viewingReview.created_at).toLocaleString('vi-VN', {
+                      timeZone: 'Asia/Ho_Chi_Minh',
+                    })}
+                </span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-surface-soft text-sm text-ink leading-relaxed italic border border-slate-100">
+                "{viewingReview.noi_dung}"
+              </div>
+            </div>
+
+            {/* Attached Images */}
+            {Array.isArray(viewingReview.hinh_anhs) && viewingReview.hinh_anhs.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-ink flex items-center gap-1.5">
+                  <ImageIcon className="w-4 h-4 text-brand" />
+                  <span>Hình ảnh đính kèm ({viewingReview.hinh_anhs.length})</span>
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  {viewingReview.hinh_anhs.map((img, idx) => (
+                    <a
+                      key={idx}
+                      href={img.duong_dan || img}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="block h-28 rounded-xl overflow-hidden border border-slate-100"
+                    >
+                      <img
+                        src={img.duong_dan || img}
+                        alt={`Ảnh đánh giá ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL XÓA ĐÁNH GIÁ BẮT BUỘC NHẬP LÝ DO (UI_38 / UI_39) */}
+      {deletingReview && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-lg font-bold text-ink">Chi tiết đánh giá</h3>
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className="w-11 h-11 rounded-full bg-red-50 text-danger flex items-center justify-center shrink-0">
+                  <ShieldAlert className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-extrabold text-ink">
+                    Xử Lý &amp; Kiểm Duyệt Đánh Giá
+                  </h3>
+                  <p className="text-xs text-ink-muted mt-0.5">
+                    Thực hiện kiểm duyệt theo bộ tiêu chuẩn cộng đồng TripMate Vietnam
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
-                onClick={() => setViewingReview(null)}
-                className="w-8 h-8 rounded-full bg-surface-soft text-ink-muted hover:text-ink flex items-center justify-center cursor-pointer"
+                disabled={isDeleting}
+                onClick={() => setDeletingReview(null)}
+                className="w-8 h-8 rounded-full bg-surface-soft text-ink-muted hover:text-ink flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-2.5 text-sm">
-              <p>
-                <span className="text-ink-muted">Địa điểm:</span>{' '}
-                <strong className="text-brand">{viewingReview.dia_diem?.ten_dia_diem}</strong>
-              </p>
-              <p>
-                <span className="text-ink-muted">Người gửi:</span>{' '}
-                <strong className="text-ink">{viewingReview.tai_khoan?.ho_ten}</strong>{' '}
-                <span className="text-ink-muted">({viewingReview.tai_khoan?.email})</span>
-              </p>
-              <p className="flex items-center gap-2">
-                <span className="text-ink-muted">Đánh giá:</span>
-                <span className="px-2.5 py-0.5 rounded-full bg-accent-soft text-[#251a00] text-xs font-bold">
-                  {viewingReview.so_sao} / 5 ★
-                </span>
-              </p>
-              <div className="bg-surface-soft/70 p-4 rounded-2xl text-ink leading-relaxed">
-                {viewingReview.noi_dung}
+            {/* Review Preview Card */}
+            <div className="mt-4 p-3.5 rounded-2xl bg-surface-soft space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-ink truncate">
+                    {deletingReview.tai_khoan?.ho_ten || 'Người dùng'}{' '}
+                    <span className="text-xs font-normal text-ink-muted">
+                      • {deletingReview.tai_khoan?.email}
+                    </span>
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 mt-1 text-xs">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-bold">
+                      <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
+                      {Number(deletingReview.so_sao || 0).toFixed(1)}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-brand font-semibold truncate">
+                      <MapPin className="w-3 h-3 shrink-0" />
+                      {deletingReview.dia_diem?.ten_dia_diem || 'Địa điểm'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-white text-xs italic text-ink leading-relaxed border border-slate-100">
+                "{deletingReview.noi_dung}"
               </div>
             </div>
-          </div>
-        </div>
-      )}
 
-      {/* MODAL XÓA ĐÁNH GIÁ BẮT BUỘC NHẬP LÝ DO (UI_39) */}
-      {deletingReview && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100">
-            <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
-              <div className="w-11 h-11 rounded-2xl bg-danger-soft/60 text-danger flex items-center justify-center shrink-0">
-                <ShieldAlert className="w-6 h-6" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-lg font-bold text-ink">Xóa đánh giá vi phạm</h3>
-                <p className="text-xs text-ink-muted truncate">
-                  {deletingReview.dia_diem?.ten_dia_diem} — Tác giả: {deletingReview.tai_khoan?.ho_ten}
-                </p>
-              </div>
+            <div className="mt-3 p-3 rounded-xl bg-red-50 border border-red-100 text-xs text-red-700 leading-relaxed flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              <p>
+                Hành động <strong>không thể hoàn tác</strong>: xóa đánh giá vi phạm khỏi hệ thống, tính lại điểm trung bình địa điểm và gửi thông báo lý do tới tác giả.
+              </p>
             </div>
 
             <form onSubmit={handleConfirmDelete} className="mt-4 space-y-4">
@@ -475,7 +678,7 @@ export default function AdminReviewsPage() {
 
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">
-                  Lý do xóa đánh giá (Bắt buộc) <span className="text-danger">*</span>
+                  Lý do kiểm duyệt vi phạm (Bắt buộc) <span className="text-danger">*</span>
                 </label>
 
                 <div className="flex flex-wrap gap-1.5 mb-2.5">
@@ -501,22 +704,29 @@ export default function AdminReviewsPage() {
                 />
               </div>
 
-              <div className="flex items-center gap-3 pt-2">
-                <button
-                  type="button"
-                  disabled={isDeleting}
-                  onClick={() => setDeletingReview(null)}
-                  className="flex-1 py-2.5 rounded-full bg-surface-soft text-ink text-xs sm:text-sm font-semibold hover:bg-surface-muted cursor-pointer"
-                >
-                  Hủy bỏ
-                </button>
-                <button
-                  type="submit"
-                  disabled={isDeleting}
-                  className="flex-1 py-2.5 rounded-full bg-danger hover:bg-red-700 text-white text-xs sm:text-sm font-semibold shadow-sm disabled:opacity-50 cursor-pointer"
-                >
-                  {isDeleting ? 'Đang xóa...' : 'Xác nhận xóa & Tính lại TB'}
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-muted">
+                  <ShieldCheck className="w-4 h-4 text-brand" />
+                  <span>Bảo vệ bởi TripMate Guard</span>
+                </span>
+                <div className="flex items-center gap-2.5 ml-auto">
+                  <button
+                    type="button"
+                    disabled={isDeleting}
+                    onClick={() => setDeletingReview(null)}
+                    className="px-5 py-2.5 rounded-full bg-surface-soft text-ink text-xs sm:text-sm font-semibold hover:bg-surface-muted cursor-pointer"
+                  >
+                    Hủy bỏ
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isDeleting}
+                    className="px-5 py-2.5 rounded-full bg-red-700 hover:bg-red-800 text-white text-xs sm:text-sm font-semibold shadow-sm disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{isDeleting ? 'Đang xử lý...' : 'Xác nhận xử lý'}</span>
+                  </button>
+                </div>
               </div>
             </form>
           </div>

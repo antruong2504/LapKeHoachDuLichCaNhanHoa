@@ -1,8 +1,10 @@
-import React from 'react';
-import { Outlet, Navigate, useLocation, Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Outlet, Navigate, useLocation, Link, useNavigate } from 'react-router-dom';
 import AdminSidebar from '../components/AdminSidebar';
+import UserAvatar from '../components/UserAvatar';
 import { useAuth } from '../context/AuthContext';
-import { Bell, ChevronRight } from 'lucide-react';
+import notificationService from '../services/notificationService';
+import { Bell, ChevronRight, Menu, LogOut } from 'lucide-react';
 
 const ROUTE_TITLES = {
   '/admin': 'Tổng quan',
@@ -14,8 +16,23 @@ const ROUTE_TITLES = {
 };
 
 const AdminLayout = () => {
-  const { user, loading, isAdmin } = useAuth();
+  const { user, loading, isAdmin, logout } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    if (!user || !isAdmin) return;
+    notificationService
+      .getMyNotifications()
+      .then((res) => {
+        if (res?.success && res.data) {
+          setUnreadCount(res.data.unread_count || 0);
+        }
+      })
+      .catch(() => {});
+  }, [user, isAdmin]);
 
   if (loading) {
     return (
@@ -37,45 +54,64 @@ const AdminLayout = () => {
   return (
     <div className="min-h-screen flex bg-surface text-ink font-sans antialiased">
       {/* Sidebar Admin bên trái */}
-      <AdminSidebar />
+      <AdminSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Topbar Admin */}
-        <header className="h-16 bg-white border-b border-slate-200/80 px-6 flex items-center justify-between sticky top-0 z-40">
-          <div className="flex items-center gap-2 text-xs sm:text-sm">
-            <Link to="/admin" className="text-slate-400 hover:text-slate-700 font-medium">
+        <header className="h-16 bg-white border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-40">
+          <div className="flex items-center gap-2 text-xs sm:text-sm min-w-0">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Mở menu quản trị"
+              className="md:hidden p-2 rounded-xl text-ink-muted hover:bg-surface-soft cursor-pointer"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <Link to="/admin" className="text-slate-400 hover:text-slate-700 font-medium truncate">
               Bảng điều khiển
             </Link>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-300" />
-            <span className="font-semibold text-brand">{pageTitle}</span>
+            <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+            <span className="font-semibold text-brand truncate">{pageTitle}</span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <Link
               to="/notifications"
-              className="p-2 rounded-full text-ink-muted hover:text-brand hover:bg-surface-soft transition-colors"
+              className="relative p-2 rounded-full text-ink-muted hover:text-brand hover:bg-surface-soft transition-colors"
               title="Thông báo hệ thống"
             >
               <Bell className="w-4 h-4" />
+              {unreadCount > 0 && (
+                <span className="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
             </Link>
 
             <div className="flex items-center gap-2.5 pl-3 border-l border-slate-200">
-              {user.anh_dai_dien ? (
-                <img
-                  src={user.anh_dai_dien}
-                  alt={user.ho_ten}
-                  className="w-8 h-8 rounded-full object-cover border border-brand/30"
-                />
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-brand text-white text-xs font-bold flex items-center justify-center">
-                  {user.ho_ten?.[0]?.toUpperCase() || 'A'}
-                </div>
-              )}
+              <UserAvatar
+                src={user.anh_dai_dien}
+                name={user.ho_ten}
+                sizeClass="w-8 h-8"
+                className="border border-brand/30"
+              />
               <div className="text-left hidden sm:block">
                 <p className="text-xs font-bold text-slate-800 leading-tight">{user.ho_ten}</p>
                 <p className="text-[11px] text-slate-400">{user.email || 'admin@tripmate.vn'}</p>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  navigate('/login');
+                }}
+                title="Đăng xuất"
+                className="p-2 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
             </div>
           </div>
         </header>

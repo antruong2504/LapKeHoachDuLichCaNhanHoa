@@ -1,4 +1,7 @@
 import prisma from '../config/db.js';
+import { getOrSetCache, invalidateCache } from '../utils/memoryCache.js';
+
+const CATEGORY_CACHE_TTL_MS = 5 * 60 * 1000;
 
 // Hàm chuẩn hóa tiếng Việt không dấu để chống trùng lặp theo quy chuẩn PB15
 export const removeDiacritics = (str) => {
@@ -16,36 +19,39 @@ export const removeDiacritics = (str) => {
 // @route GET /api/categories/tree
 export const getCategoryTree = async (req, res) => {
   try {
-    const groups = await prisma.nhom_danh_mucs.findMany({
-      include: {
-        danh_mucs: {
-          include: {
-            _count: {
-              select: { dia_diem_danh_mucs: true },
+    const formatted = await getOrSetCache('categories:tree', CATEGORY_CACHE_TTL_MS, async () => {
+      const groups = await prisma.nhom_danh_mucs.findMany({
+        include: {
+          danh_mucs: {
+            include: {
+              _count: {
+                select: { dia_diem_danh_mucs: true },
+              },
             },
+            orderBy: { id: 'asc' },
           },
-          orderBy: { id: 'asc' },
         },
-      },
-      orderBy: { id: 'asc' },
+        orderBy: { id: 'asc' },
+      });
+
+      return groups.map((g) => ({
+        id: g.id.toString(),
+        ten_nhom: g.ten_nhom,
+        mo_ta: g.mo_ta,
+        created_at: g.created_at,
+        so_luong_muc_con: g.danh_mucs.length,
+        gioi_han_muc_con: 10,
+        danh_mucs: g.danh_mucs.map((c) => ({
+          id: c.id.toString(),
+          nhom_danh_muc_id: c.nhom_danh_muc_id.toString(),
+          ten_danh_muc: c.ten_danh_muc,
+          mo_ta: c.mo_ta,
+          so_dia_diem: c._count.dia_diem_danh_mucs,
+        })),
+      }));
     });
 
-    const formatted = groups.map((g) => ({
-      id: g.id.toString(),
-      ten_nhom: g.ten_nhom,
-      mo_ta: g.mo_ta,
-      created_at: g.created_at,
-      so_luong_muc_con: g.danh_mucs.length,
-      gioi_han_muc_con: 10,
-      danh_mucs: g.danh_mucs.map((c) => ({
-        id: c.id.toString(),
-        nhom_danh_muc_id: c.nhom_danh_muc_id.toString(),
-        ten_danh_muc: c.ten_danh_muc,
-        mo_ta: c.mo_ta,
-        so_dia_diem: c._count.dia_diem_danh_mucs,
-      })),
-    }));
-
+    res.set('Cache-Control', 'public, max-age=60');
     res.json({
       success: true,
       message: 'Lấy cây danh mục 2 cấp thành công',
@@ -95,6 +101,7 @@ export const createGroup = async (req, res) => {
         mo_ta,
       },
     });
+    invalidateCache('categories:');
 
     res.status(201).json({
       success: true,
@@ -148,6 +155,7 @@ export const updateGroup = async (req, res) => {
       where: { id: groupId },
       data: { ten_nhom, mo_ta },
     });
+    invalidateCache('categories:');
 
     res.json({
       success: true,
@@ -194,6 +202,7 @@ export const deleteGroup = async (req, res) => {
     await prisma.nhom_danh_mucs.delete({
       where: { id: groupId },
     });
+    invalidateCache('categories:');
 
     res.json({
       success: true,
@@ -267,6 +276,7 @@ export const createCategory = async (req, res) => {
         mo_ta,
       },
     });
+    invalidateCache('categories:');
 
     res.status(201).json({
       success: true,
@@ -326,6 +336,7 @@ export const updateCategory = async (req, res) => {
       where: { id: categoryId },
       data: updateData,
     });
+    invalidateCache('categories:');
 
     res.json({
       success: true,
@@ -363,6 +374,7 @@ export const deleteCategory = async (req, res) => {
     await prisma.danh_mucs.delete({
       where: { id: categoryId },
     });
+    invalidateCache('categories:');
 
     res.json({
       success: true,
