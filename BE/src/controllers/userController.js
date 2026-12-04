@@ -20,6 +20,8 @@ export const getProfile = async (req, res) => {
         ho_ten: true,
         email: true,
         so_dien_thoai: true,
+        ngay_sinh: true,
+        gioi_tinh: true,
         vai_tro: true,
         anh_dai_dien: true,
         trang_thai: true,
@@ -40,6 +42,7 @@ export const getProfile = async (req, res) => {
       data: {
         ...user,
         id: user.id.toString(),
+        ngay_sinh: user.ngay_sinh ? user.ngay_sinh.toISOString().split('T')[0] : null,
       },
     });
   } catch (error) {
@@ -51,7 +54,7 @@ export const getProfile = async (req, res) => {
 // @route PUT /api/users/profile
 export const updateProfile = async (req, res) => {
   try {
-    let { ho_ten, so_dien_thoai } = req.body;
+    let { ho_ten, so_dien_thoai, ngay_sinh, gioi_tinh } = req.body;
 
     ho_ten = ho_ten ? ho_ten.trim() : '';
     so_dien_thoai = so_dien_thoai ? so_dien_thoai.trim() : '';
@@ -92,6 +95,8 @@ export const updateProfile = async (req, res) => {
       data: {
         ho_ten,
         ...(so_dien_thoai && { so_dien_thoai }),
+        ...(ngay_sinh !== undefined && { ngay_sinh: ngay_sinh ? new Date(ngay_sinh) : null }),
+        ...(gioi_tinh !== undefined && { gioi_tinh: gioi_tinh ? gioi_tinh.trim() : null }),
       },
       select: {
         id: true,
@@ -99,6 +104,8 @@ export const updateProfile = async (req, res) => {
         ho_ten: true,
         email: true,
         so_dien_thoai: true,
+        ngay_sinh: true,
+        gioi_tinh: true,
         vai_tro: true,
         anh_dai_dien: true,
         trang_thai: true,
@@ -108,6 +115,12 @@ export const updateProfile = async (req, res) => {
     res.json({
       success: true,
       message: 'Cập nhật thông tin hồ sơ thành công',
+      data: {
+        ...updated,
+        id: updated.id.toString(),
+        ngay_sinh: updated.ngay_sinh ? updated.ngay_sinh.toISOString().split('T')[0] : null,
+      },
+    });
       data: {
         ...updated,
         id: updated.id.toString(),
