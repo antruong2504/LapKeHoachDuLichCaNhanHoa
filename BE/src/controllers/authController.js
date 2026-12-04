@@ -136,7 +136,7 @@ export const login = async (req, res) => {
     if (!ten_dang_nhap || !mat_khau) {
       return res.status(400).json({
         success: false,
-        message: 'Vui lòng nhập tên đăng nhập và mật khẩu',
+        message: 'Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu',
       });
     }
 

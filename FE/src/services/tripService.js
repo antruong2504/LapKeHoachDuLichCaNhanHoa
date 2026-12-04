@@ -1,6 +1,11 @@
 import api from './api';
 
 export const tripService = {
+  // Lấy top 4 lịch trình công khai nổi bật cho Trang chủ
+  getFeaturedTrips: async () => {
+    return await api.get('/trips/featured');
+  },
+
   // Lấy danh sách lịch trình cá nhân (PB09 - UI_20)
   getMyTrips: async () => {
     return await api.get('/trips');

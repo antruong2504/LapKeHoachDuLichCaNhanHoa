@@ -43,7 +43,7 @@ export default function LoginPage() {
     setIsLocked(false);
 
     if (!form.ten_dang_nhap.trim() || !form.mat_khau) {
-      setError('Vui lòng nhập tên đăng nhập và mật khẩu');
+      setError('Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu');
       return;
     }
 
@@ -127,7 +127,6 @@ export default function LoginPage() {
             <input
               type="text"
               name="ten_dang_nhap"
-              required
               value={form.ten_dang_nhap}
               onChange={handleChange}
               placeholder="Nhập tên đăng nhập hoặc email"
@@ -145,7 +144,6 @@ export default function LoginPage() {
               <input
                 type={showPassword ? 'text' : 'password'}
                 name="mat_khau"
-                required
                 value={form.mat_khau}
                 onChange={handleChange}
                 placeholder="Nhập mật khẩu của bạn"

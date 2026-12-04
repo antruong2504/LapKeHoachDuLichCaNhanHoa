@@ -29,7 +29,7 @@ export default function RegisterPage() {
     xac_nhan_mat_khau: '',
   });
 
-  const [agreeTerms, setAgreeTerms] = useState(true);
+  const [agreeTerms, setAgreeTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
@@ -92,10 +92,10 @@ export default function RegisterPage() {
         xac_nhan_mat_khau: form.xac_nhan_mat_khau,
       });
 
-      setSuccessMsg('Đăng ký tài khoản thành công! Đang chuyển hướng...');
+      setSuccessMsg('Đăng ký tài khoản thành công! Đang chuyển về trang chủ...');
       setTimeout(() => {
         navigate('/');
-      }, 1200);
+      }, 1000);
     } catch (err) {
       let serverMsg = err.response?.data?.message || err.message || 'Đăng ký tài khoản thất bại';
       if (err.message === 'Network Error' || err.code === 'ERR_NETWORK') {

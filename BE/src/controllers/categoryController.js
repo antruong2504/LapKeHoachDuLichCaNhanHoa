@@ -25,7 +25,11 @@ export const getCategoryTree = async (req, res) => {
           danh_mucs: {
             include: {
               _count: {
-                select: { dia_diem_danh_mucs: true },
+                select: {
+                  dia_diem_danh_mucs: {
+                    where: { dia_diem: { trang_thai: { not: 'da_xoa' } } },
+                  },
+                },
               },
             },
             orderBy: { id: 'asc' },
@@ -177,12 +181,16 @@ export const deleteGroup = async (req, res) => {
   try {
     const groupId = BigInt(req.params.id);
 
-    // Kiểm tra xem có danh mục con nào đang có địa điểm du lịch không
+    // Kiểm tra xem có danh mục con nào đang có địa điểm hoạt động liên kết không
     const childCategories = await prisma.danh_mucs.findMany({
       where: { nhom_danh_muc_id: groupId },
       include: {
         _count: {
-          select: { dia_diem_danh_mucs: true },
+          select: {
+            dia_diem_danh_mucs: {
+              where: { dia_diem: { trang_thai: { not: 'da_xoa' } } },
+            },
+          },
         },
       },
     });
@@ -199,8 +207,19 @@ export const deleteGroup = async (req, res) => {
       });
     }
 
-    await prisma.nhom_danh_mucs.delete({
-      where: { id: groupId },
+    const childIds = childCategories.map((c) => c.id);
+    await prisma.$transaction(async (tx) => {
+      if (childIds.length > 0) {
+        await tx.dia_diem_danh_mucs.deleteMany({
+          where: { danh_muc_id: { in: childIds } },
+        });
+        await tx.danh_mucs.deleteMany({
+          where: { nhom_danh_muc_id: groupId },
+        });
+      }
+      await tx.nhom_danh_mucs.delete({
+        where: { id: groupId },
+      });
     });
     invalidateCache('categories:');
 
@@ -359,9 +378,12 @@ export const deleteCategory = async (req, res) => {
   try {
     const categoryId = BigInt(req.params.id);
 
-    // Kiểm tra ràng buộc có địa điểm nào đang dùng không
+    // Kiểm tra ràng buộc có địa điểm hoạt động nào đang dùng không (bỏ qua địa điểm đã xóa mềm)
     const count = await prisma.dia_diem_danh_mucs.count({
-      where: { danh_muc_id: categoryId },
+      where: {
+        danh_muc_id: categoryId,
+        dia_diem: { trang_thai: { not: 'da_xoa' } },
+      },
     });
 
     if (count > 0) {
@@ -371,9 +393,10 @@ export const deleteCategory = async (req, res) => {
       });
     }
 
-    await prisma.danh_mucs.delete({
-      where: { id: categoryId },
-    });
+    await prisma.$transaction([
+      prisma.dia_diem_danh_mucs.deleteMany({ where: { danh_muc_id: categoryId } }),
+      prisma.danh_mucs.delete({ where: { id: categoryId } }),
+    ]);
     invalidateCache('categories:');
 
     res.json({

@@ -47,7 +47,7 @@ export default function AdminCategoriesPage() {
         setTreeData(res.data);
       }
     } catch (err) {
-      showToast('error', err.response?.data?.message || 'Lỗi khi tải danh mục');
+      showToast('error', err?.message || err?.response?.data?.message || 'Lỗi khi tải danh mục');
     } finally {
       setLoading(false);
     }
@@ -93,7 +93,7 @@ export default function AdminCategoriesPage() {
       setGroupModalOpen(false);
       fetchTree();
     } catch (err) {
-      showToast('error', err.response?.data?.message || 'Thao tác thất bại');
+      showToast('error', err?.message || err?.response?.data?.message || 'Thao tác thất bại');
     } finally {
       setSubmitting(false);
     }
@@ -147,7 +147,7 @@ export default function AdminCategoriesPage() {
       setCategoryModalOpen(false);
       fetchTree();
     } catch (err) {
-      showToast('error', err.response?.data?.message || 'Thao tác thất bại');
+      showToast('error', err?.message || err?.response?.data?.message || 'Thao tác thất bại');
     } finally {
       setSubmitting(false);
     }
@@ -167,7 +167,7 @@ export default function AdminCategoriesPage() {
       setDeleteConfirm({ open: false, type: '', id: null, name: '' });
       fetchTree();
     } catch (err) {
-      showToast('error', err.response?.data?.message || 'Xóa thất bại');
+      showToast('error', err?.message || err?.response?.data?.message || 'Xóa thất bại');
     }
   };
 

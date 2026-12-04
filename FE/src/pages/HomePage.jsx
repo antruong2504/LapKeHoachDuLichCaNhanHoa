@@ -21,12 +21,12 @@ import destinationService from '../services/destinationService';
 import categoryService from '../services/categoryService';
 import weatherService from '../services/weatherService';
 import { guideService } from '../services/guideService';
-import DestinationCard from '../components/DestinationCard';
+import { tripService } from '../services/tripService';
 import DestinationSkeleton from '../components/DestinationSkeleton';
 import SearchSuggestions from '../components/SearchSuggestions';
 import { normalizeVietnamese } from '../utils/vietnamese';
 
-const HOME_SNAPSHOT_KEY = 'tripmate_home_snapshot_v1';
+const HOME_SNAPSHOT_KEY = 'tripmate_home_snapshot_v2';
 const HOME_SNAPSHOT_TTL = 10 * 60 * 1000;
 
 const readHomeSnapshot = () => {
@@ -58,6 +58,9 @@ export default function HomePage() {
   const [featuredDestinations, setFeaturedDestinations] = useState(
     initialSnapshot?.featuredDestinations || []
   );
+  const [featuredTrips, setFeaturedTrips] = useState(
+    initialSnapshot?.featuredTrips || []
+  );
   const [totalFeatured, setTotalFeatured] = useState(
     initialSnapshot?.totalFeatured || 0
   );
@@ -67,6 +70,9 @@ export default function HomePage() {
   const [heroWeather, setHeroWeather] = useState(null);
   const [loadingFeatured, setLoadingFeatured] = useState(
     !(initialSnapshot?.featuredDestinations?.length > 0)
+  );
+  const [loadingTrips, setLoadingTrips] = useState(
+    !(initialSnapshot?.featuredTrips?.length > 0)
   );
 
   useEffect(() => {
@@ -136,6 +142,19 @@ export default function HomePage() {
         }
       })
       .catch(() => {});
+
+    tripService
+      .getFeaturedTrips()
+      .then((tripRes) => {
+        if (active && tripRes?.success && Array.isArray(tripRes.data)) {
+          setFeaturedTrips(tripRes.data);
+          saveSnapshot({ featuredTrips: tripRes.data });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingTrips(false);
+      });
 
     return () => {
       active = false;
@@ -227,7 +246,7 @@ export default function HomePage() {
               </div>
 
               <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-ink leading-[1.15]">
-                Lên kế hoạch du lịch Việt Nam trong 30 giây
+                Lịch trình dành riêng cho bạn, hành trình không giới hạn
               </h1>
 
               <p className="text-sm sm:text-base text-ink-muted max-w-xl leading-relaxed">
@@ -523,54 +542,137 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Điểm đến nổi bật (PB05, UI_03, UI_08) */}
+      {/* Lịch trình Hot (Dữ liệu công khai từ /api/trips/featured) */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-brand flex items-center gap-1.5 mb-1">
-              <Compass className="w-3.5 h-3.5" />
-              <span>KHỞI HÀNH NGAY</span>
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>GỢI Ý CHO BẠN</span>
             </p>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-ink">
-              Địa điểm nổi bật
+              Hành trình được yêu thích
             </h2>
           </div>
           <div className="flex items-center gap-4">
             <p className="hidden md:block text-xs text-ink-muted max-w-xs text-right">
-              Những tọa độ được du khách trong và ngoài nước yêu thích nhất, sẵn sàng cho hành trình kế tiếp của bạn.
+              Các lịch trình mẫu được nhiều du khách lựa chọn — dùng ngay làm gợi ý để AI tạo hành trình riêng cho bạn.
             </p>
             <Link
-              to="/destinations"
+              to="/trips/ai-create"
               className="inline-flex items-center gap-1 text-xs sm:text-sm font-bold text-brand hover:text-brand-hover shrink-0"
             >
-              <span>Xem tất cả</span>
+              <span>Tạo lịch trình AI</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         </div>
 
-        {loadingFeatured ? (
+        {loadingTrips ? (
           <DestinationSkeleton count={4} />
-        ) : (
+        ) : featuredTrips.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {featuredDestinations.map((item, idx) => (
-              <DestinationCard key={item.id} destination={item} priority={idx < 2} />
-            ))}
+            {featuredTrips.map((trip) => {
+              const durationLabel =
+                trip.so_ngay > 1 ? `${trip.so_ngay} ngày ${trip.so_ngay - 1} đêm` : '1 ngày';
+              const budgetLabel =
+                trip.ngan_sach_du_kien > 0
+                  ? `${Number(trip.ngan_sach_du_kien).toLocaleString('vi-VN')} đ`
+                  : 'Linh hoạt';
+
+              const handleUseTemplate = () => {
+                const start = new Date();
+                start.setDate(start.getDate() + 1);
+                const end = new Date(start);
+                end.setDate(start.getDate() + Math.max(0, (trip.so_ngay || 3) - 1));
+                navigate('/trips/ai-create', {
+                  state: {
+                    prefill: {
+                      tinh_thanh_id: trip.tinh_thanh?.id || '',
+                      ngay_bat_dau: start.toISOString().split('T')[0],
+                      ngay_ket_thuc: end.toISOString().split('T')[0],
+                      ngan_sach_du_kien: trip.ngan_sach_du_kien || 5000000,
+                    },
+                  },
+                });
+              };
+
+              return (
+                <div
+                  key={trip.id}
+                  className="group bg-white rounded-3xl border border-slate-100 overflow-hidden shadow-xs hover:shadow-xl hover:border-brand/30 transition-all duration-300 flex flex-col"
+                >
+                  <div className="relative aspect-4/3 w-full overflow-hidden bg-surface-soft">
+                    <img
+                      src={trip.anh_dai_dien || '/stitch-assets/25470.png'}
+                      alt={trip.ten_lich_trinh}
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = '/stitch-assets/25470.png';
+                      }}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    {trip.tinh_thanh?.ten_tinh_thanh && (
+                      <span className="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-xs text-ink text-[11px] font-semibold shadow-xs">
+                        <MapPin className="w-3 h-3 text-brand" />
+                        <span>{trip.tinh_thanh.ten_tinh_thanh}</span>
+                      </span>
+                    )}
+                    <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-ink/75 text-white text-[11px] font-bold">
+                      {durationLabel}
+                    </span>
+                  </div>
+
+                  <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                    <div className="space-y-1.5">
+                      <h3 className="text-base font-bold text-ink line-clamp-2 group-hover:text-brand transition-colors">
+                        {trip.ten_lich_trinh}
+                      </h3>
+                      {trip.diem_dung_tieu_bieu?.length > 0 && (
+                        <p className="text-xs text-ink-muted line-clamp-2 leading-relaxed">
+                          {trip.diem_dung_tieu_bieu.join(' → ')}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[10px] text-ink-muted">Ngân sách dự kiến</p>
+                        <p className="text-xs font-bold text-ink">{budgetLabel}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleUseTemplate}
+                        className="px-3.5 py-2 rounded-full bg-surface-soft hover:bg-brand text-brand hover:text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+                      >
+                        Tạo tương tự
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="bg-white rounded-2xl border border-slate-100 p-8 text-center text-sm text-ink-muted">
+            Chưa có lịch trình mẫu nào. Hãy bắt đầu tạo lịch trình đầu tiên của bạn với AI!
           </div>
         )}
       </section>
 
-      {/* Cẩm nang & Lịch trình tham khảo mới nhất */}
+      {/* Cẩm nang du lịch */}
       {latestGuides.length > 0 && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-7">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-brand flex items-center gap-1.5 mb-1">
                 <BookOpen className="w-3.5 h-3.5" />
-                <span>KINH NGHIỆM THỰC TẾ</span>
+                <span>CHIA SẺ TỪ CỘNG ĐỒNG</span>
               </p>
               <h2 className="text-2xl sm:text-3xl font-extrabold text-ink">
-                Cẩm nang &amp; lịch trình tham khảo
+                Kinh nghiệm du lịch
               </h2>
             </div>
             <Link

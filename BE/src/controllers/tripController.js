@@ -1069,3 +1069,106 @@ export const deleteTrip = async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 };
+
+// @desc  Lấy top 4 lịch trình công khai nổi bật / đa dạng tỉnh thành cho Trang chủ (không lộ PII)
+// @route GET /api/trips/featured
+export const getFeaturedTrips = async (req, res) => {
+  try {
+    const rawTrips = await prisma.lich_trinhs.findMany({
+      take: 24,
+      orderBy: { id: 'desc' },
+      select: {
+        id: true,
+        ten_lich_trinh: true,
+        nguon_tao: true,
+        ngan_sach_du_kien: true,
+        so_nguoi: true,
+        tinh_thanh: {
+          select: {
+            id: true,
+            ten_tinh_thanh: true,
+          },
+        },
+        ngays: {
+          orderBy: { thu_tu_ngay: 'asc' },
+          select: {
+            id: true,
+            chi_tiets: {
+              orderBy: { thu_tu: 'asc' },
+              select: {
+                ten_dia_diem_luu: true,
+                dia_diem: {
+                  select: {
+                    ten_dia_diem: true,
+                    anh_dai_dien: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const formattedCandidates = rawTrips
+      .map((t) => {
+        const allStops = (t.ngays || []).flatMap((n) => n.chi_tiets || []);
+        if (allStops.length === 0) return null;
+
+        const stopNames = [];
+        let coverImage = null;
+        for (const s of allStops) {
+          const name = s.dia_diem?.ten_dia_diem || s.ten_dia_diem_luu;
+          if (name && !stopNames.includes(name)) stopNames.push(name);
+          if (!coverImage && s.dia_diem?.anh_dai_dien) {
+            coverImage = s.dia_diem.anh_dai_dien;
+          }
+        }
+
+        return {
+          id: t.id.toString(),
+          ten_lich_trinh: t.ten_lich_trinh,
+          nguon_tao: t.nguon_tao,
+          tinh_thanh: t.tinh_thanh
+            ? { id: t.tinh_thanh.id.toString(), ten_tinh_thanh: t.tinh_thanh.ten_tinh_thanh }
+            : null,
+          so_ngay: Math.max(1, (t.ngays || []).length),
+          ngan_sach_du_kien: t.ngan_sach_du_kien ? Number(t.ngan_sach_du_kien) : 0,
+          so_luong_nguoi: t.so_nguoi || 1,
+          anh_dai_dien: coverImage || '/stitch-assets/25470.png',
+          diem_dung_tieu_bieu: stopNames.slice(0, 3),
+          tong_diem_dung: allStops.length,
+        };
+      })
+      .filter(Boolean);
+
+    // Ưu tiên chọn 4 lịch trình đa dạng tỉnh thành nhất
+    const picked = [];
+    const seenProvinces = new Set();
+    for (const item of formattedCandidates) {
+      const provKey = item.tinh_thanh?.id || item.ten_lich_trinh;
+      if (!seenProvinces.has(provKey)) {
+        seenProvinces.add(provKey);
+        picked.push(item);
+      }
+      if (picked.length >= 4) break;
+    }
+
+    if (picked.length < 4) {
+      for (const item of formattedCandidates) {
+        if (!picked.some((p) => p.id === item.id)) {
+          picked.push(item);
+        }
+        if (picked.length >= 4) break;
+      }
+    }
+
+    res.json({
+      success: true,
+      message: 'Lấy danh sách lịch trình nổi bật thành công',
+      data: picked,
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};

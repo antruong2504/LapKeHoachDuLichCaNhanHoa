@@ -52,6 +52,7 @@ const STATIC_CACHE_RULES = [
   { pattern: /^\/provinces/, ttl: 120_000 },
   { pattern: /^\/categories/, ttl: 120_000 },
   { pattern: /^\/weather/, ttl: 180_000 },
+  { pattern: /^\/trips\/featured/, ttl: 120_000 },
   { pattern: /^\/destinations$/, ttl: 30_000 },
   { pattern: /^\/guides$/, ttl: 30_000 },
   { pattern: /^\/admin\/(stats|users|guides|reviews)$/, ttl: 45_000 },

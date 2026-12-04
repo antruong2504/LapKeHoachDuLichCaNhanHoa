@@ -149,6 +149,7 @@ server.listen(PORT, () => {
       '/api/destinations/provinces',
       '/api/categories/tree',
       '/api/guides',
+      '/api/trips/featured',
     ];
     Promise.allSettled(
       warmEndpoints.map((ep) => fetch(`http://127.0.0.1:${PORT}${ep}`).catch(() => {}))

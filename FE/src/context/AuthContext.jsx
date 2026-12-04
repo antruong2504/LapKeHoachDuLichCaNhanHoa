@@ -56,17 +56,19 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (formData) => {
     const res = await api.post('/auth/register', formData);
-    if (res.success && res.data) {
-      const { token: newToken, user: userData } = res.data;
-      setToken(newToken);
-      setUser(userData);
-      localStorage.setItem('token', newToken);
-      localStorage.setItem('user', JSON.stringify(userData));
+    if (res.success) {
+      const tokenVal = res.data?.token;
+      const userData = res.data?.user;
+      if (tokenVal && userData) {
+        setToken(tokenVal);
+        setUser(userData);
+        localStorage.setItem('token', tokenVal);
+        localStorage.setItem('user', JSON.stringify(userData));
 
-      const socket = getSocket();
-      socket.emit('join_user', userData.id);
-
-      return userData;
+        const socket = getSocket();
+        socket.emit('join_user', userData.id);
+      }
+      return userData || true;
     }
     throw new Error(res.message || 'Đăng ký thất bại');
   };

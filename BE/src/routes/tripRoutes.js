@@ -12,14 +12,18 @@ import {
   addTripStop,
   deleteTripStop,
   deleteTrip,
+  getFeaturedTrips,
 } from '../controllers/tripController.js';
 import { authenticate } from '../middleware/authMiddleware.js';
-import { cacheUserResponse, invalidateUserOnMutation } from '../utils/memoryCache.js';
+import { cacheResponse, cacheUserResponse, invalidateUserOnMutation } from '../utils/memoryCache.js';
 
 const router = express.Router();
 const clearTripCache = invalidateUserOnMutation(['trips:']);
 
-// Tất cả các thao tác lịch trình yêu cầu đăng nhập
+// Public: Top 4 lịch trình nổi bật cho Trang chủ (cache 10 phút)
+router.get('/featured', cacheResponse('featured-trips:', 600_000), getFeaturedTrips);
+
+// Tất cả các thao tác lịch trình còn lại yêu cầu đăng nhập
 router.use(authenticate);
 
 // PB20: Tạo lịch trình thủ công (UI_19)
