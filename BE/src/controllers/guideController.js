@@ -3,6 +3,7 @@ import path from 'path';
 import prisma from '../config/db.js';
 import { uploadImageToSupabase } from '../config/supabase.js';
 import { createAndEmitNotification } from './notificationController.js';
+import { normalizeViText } from '../utils/vietnameseSearch.js';
 
 const GUIDE_TRIP_INCLUDE = {
   select: {
@@ -285,24 +286,35 @@ export const createGuide = async (req, res) => {
     const userId = req.user.id;
     const { tieu_de, mo_ta_ngan, noi_dung, anh_dai_dien, hinh_anh_ids, hinh_anh_urls, lich_trinh_id } = req.body;
 
-    if (!tieu_de || !tieu_de.trim()) {
+    if (typeof tieu_de !== 'string' || !tieu_de.trim()) {
       return res.status(400).json({
         success: false,
         message: 'Vui lòng nhập tiêu đề cẩm nang',
+        data: null,
         errors: [{ field: 'tieu_de', message: 'Tiêu đề là bắt buộc' }],
       });
     }
 
-    if (!noi_dung || !noi_dung.trim()) {
+    if (tieu_de.trim().length > 255) {
+      return res.status(400).json({
+        success: false,
+        message: 'Tiêu đề cẩm nang không được vượt quá 255 ký tự',
+        data: null,
+        errors: [{ field: 'tieu_de', message: 'Tiêu đề tối đa 255 ký tự' }],
+      });
+    }
+
+    if (typeof noi_dung !== 'string' || !noi_dung.trim()) {
       return res.status(400).json({
         success: false,
         message: 'Vui lòng nhập nội dung chi tiết cẩm nang',
+        data: null,
         errors: [{ field: 'noi_dung', message: 'Nội dung là bắt buộc' }],
       });
     }
 
     const defaultCover =
-      anh_dai_dien?.trim() ||
+      (typeof anh_dai_dien === 'string' && anh_dai_dien.trim().slice(0, 500)) ||
       'https://images.unsplash.com/photo-1528127269322-539801943592?w=900';
 
     let linkedTripId = null;
@@ -321,7 +333,10 @@ export const createGuide = async (req, res) => {
             tac_gia_id: BigInt(userId),
             lich_trinh_id: linkedTripId,
             tieu_de: tieu_de.trim(),
-            mo_ta_ngan: mo_ta_ngan?.trim() || noi_dung.trim().slice(0, 160),
+            mo_ta_ngan:
+              typeof mo_ta_ngan === 'string' && mo_ta_ngan.trim()
+                ? mo_ta_ngan.trim()
+                : noi_dung.trim().slice(0, 160),
             noi_dung: noi_dung.trim(),
             anh_dai_dien: defaultCover,
           },
@@ -569,42 +584,54 @@ export const deleteGuide = async (req, res) => {
 export const getAdminGuides = async (req, res) => {
   try {
     const { search, page = 1, limit = 10 } = req.query;
-    const take = Math.max(1, Number(limit) || 10);
+    const take = Math.min(10, Math.max(1, Number(limit) || 10));
     const skip = (Math.max(1, Number(page) || 1) - 1) * take;
 
-    const whereClause = search?.trim()
-      ? {
-          OR: [
-            { tieu_de: { contains: search.trim(), mode: 'insensitive' } },
-            { mo_ta_ngan: { contains: search.trim(), mode: 'insensitive' } },
-            { tac_gia: { ho_ten: { contains: search.trim(), mode: 'insensitive' } } },
-          ],
-        }
-      : {};
-
-    const [total, guides] = await Promise.all([
-      prisma.cam_nangs.count({ where: whereClause }),
-      prisma.cam_nangs.findMany({
-        where: whereClause,
-        orderBy: { ngay_dang: 'desc' },
-        skip,
-        take,
-        include: {
-          tac_gia: {
-            select: { id: true, ho_ten: true, email: true, anh_dai_dien: true },
-          },
-          cam_nang_anh_lien_kets: {
-            include: { hinh_anh: true },
-          },
-          _count: {
-            select: {
-              binh_luan_cam_nangs: true,
-              chia_se_cam_nangs: true,
-            },
-          },
+    const includeObj = {
+      tac_gia: {
+        select: { id: true, ho_ten: true, email: true, anh_dai_dien: true },
+      },
+      cam_nang_anh_lien_kets: {
+        include: { hinh_anh: true },
+      },
+      _count: {
+        select: {
+          binh_luan_cam_nangs: true,
+          chia_se_cam_nangs: true,
         },
-      }),
-    ]);
+      },
+    };
+
+    let total = 0;
+    let guides = [];
+
+    if (search?.trim()) {
+      const normQuery = normalizeViText(search.trim());
+      const candidates = await prisma.cam_nangs.findMany({
+        orderBy: { ngay_dang: 'desc' },
+        include: includeObj,
+      });
+
+      const matched = candidates.filter(
+        (g) =>
+          normalizeViText(g.tieu_de).includes(normQuery) ||
+          normalizeViText(g.mo_ta_ngan).includes(normQuery) ||
+          normalizeViText(g.tac_gia?.ho_ten).includes(normQuery)
+      );
+
+      total = matched.length;
+      guides = matched.slice(skip, skip + take);
+    } else {
+      [total, guides] = await Promise.all([
+        prisma.cam_nangs.count(),
+        prisma.cam_nangs.findMany({
+          orderBy: { ngay_dang: 'desc' },
+          skip,
+          take,
+          include: includeObj,
+        }),
+      ]);
+    }
 
     res.json({
       success: true,
@@ -642,7 +669,7 @@ export const adminDeleteGuide = async (req, res) => {
     const guideId = BigInt(req.params.id);
     const { ly_do } = req.body || {};
 
-    if (!ly_do || !ly_do.trim()) {
+    if (typeof ly_do !== 'string' || !ly_do.trim()) {
       return res.status(400).json({
         success: false,
         message: 'Vui lòng nhập lý do xóa cẩm nang',
@@ -660,22 +687,52 @@ export const adminDeleteGuide = async (req, res) => {
     if (!guide) {
       return res.status(404).json({
         success: false,
-        message: 'Không tìm thấy bài viết cẩm nang cần xóa',
+        message: 'Cẩm nang không tồn tại hoặc đã bị xóa',
       });
     }
 
-    // Xóa cẩm nang: Prisma cascade chỉ xóa các dòng liên kết trong cam_nang_anh_lien_kets,
-    // hoàn toàn BẢO TOÀN các bản ghi ảnh dùng chung trong cam_nang_hinh_anhs!
-    await prisma.cam_nangs.delete({
-      where: { id: guideId },
+    const linkedImageIds = guide.cam_nang_anh_lien_kets.map((l) => l.hinh_anh_id);
+    const preservedSharedImageIds = [];
+    const deletedPrivateImageIds = [];
+
+    await prisma.$transaction(async (tx) => {
+      // Xóa cẩm nang (cascade xóa cam_nang_anh_lien_kets của cẩm nang này)
+      await tx.cam_nangs.delete({
+        where: { id: guideId },
+      });
+
+      // Với từng ảnh từng gắn với cẩm nang: chỉ giữ ảnh dùng chung, xóa ảnh riêng không còn cẩm nang nào dùng
+      for (const imgId of linkedImageIds) {
+        const remainingLinks = await tx.cam_nang_anh_lien_kets.count({
+          where: { hinh_anh_id: imgId },
+        });
+        if (remainingLinks === 0) {
+          await tx.cam_nang_hinh_anhs.deleteMany({
+            where: { id: imgId },
+          });
+          deletedPrivateImageIds.push(imgId.toString());
+        } else {
+          preservedSharedImageIds.push(imgId.toString());
+        }
+      }
     });
 
-    // Gửi thông báo realtime (UTC+7) cho tác giả
+    // Gửi thông báo realtime kèm thời gian xóa UTC+7 cho tác giả
+    const deletedAtStr = new Intl.DateTimeFormat('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date());
+
     const io = req.app.get('io');
     const notification = await createAndEmitNotification(io, {
       tai_khoan_id: guide.tac_gia_id,
       tieu_de: 'Bài viết cẩm nang của bạn đã bị gỡ bỏ',
-      noi_dung: `Cẩm nang "${guide.tieu_de}" đã bị Quản trị viên xóa. Lý do: ${ly_do.trim()}`,
+      noi_dung: `Cẩm nang "${guide.tieu_de}" đã bị Quản trị viên xóa vào lúc ${deletedAtStr} (UTC+7). Lý do: ${ly_do.trim()}`,
       loai_thong_bao: 'xoa_noi_dung',
     });
 
@@ -684,7 +741,8 @@ export const adminDeleteGuide = async (req, res) => {
       message: 'Đã xóa cẩm nang và gửi thông báo tới tác giả thành công',
       data: {
         deleted_guide_id: guideId.toString(),
-        preserved_shared_image_ids: guide.cam_nang_anh_lien_kets.map((l) => l.hinh_anh_id.toString()),
+        preserved_shared_image_ids: preservedSharedImageIds,
+        deleted_private_image_ids: deletedPrivateImageIds,
         notification,
       },
     });

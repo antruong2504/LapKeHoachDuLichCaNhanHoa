@@ -72,11 +72,10 @@ async function testPB06() {
     }
 
     console.log(`\n=== KẾT QUẢ: ${passCount}/5 KIỂM THỬ PB06 BACKEND HOÀN TOÀN ĐẠT CHUẨN 100% ===`);
-    if (passCount === 5) process.exit(0);
-    else process.exit(1);
+    process.exitCode = passCount === 5 ? 0 : 1;
   } catch (err) {
     console.error('[FAIL] Lỗi kiểm thử PB06:', err.message);
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 

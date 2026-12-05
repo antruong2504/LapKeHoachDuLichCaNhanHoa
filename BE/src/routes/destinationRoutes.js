@@ -14,7 +14,7 @@ import {
   downloadImportTemplateXlsx,
   parseImportExcelFile,
 } from '../controllers/destinationController.js';
-import { authenticate, requireAdmin } from '../middleware/authMiddleware.js';
+import { authenticate, optionalAuthenticate, requireAdmin } from '../middleware/authMiddleware.js';
 import { cacheResponse, invalidateOnMutation } from '../utils/memoryCache.js';
 
 const router = express.Router();
@@ -28,7 +28,9 @@ const upload = multer({
     if (file.mimetype.startsWith('image/')) {
       cb(null, true);
     } else {
-      cb(new Error('Chỉ chấp nhận file hình ảnh định dạng JPG, PNG, WEBP'));
+      const err = new Error('Chỉ chấp nhận file hình ảnh định dạng JPG, PNG, WEBP');
+      err.statusCode = 400;
+      cb(err);
     }
   },
 });
@@ -42,7 +44,11 @@ const excelUpload = multer({
       file.mimetype.includes('spreadsheet') ||
       file.mimetype.includes('excel');
     if (isExcel) cb(null, true);
-    else cb(new Error('Chỉ chấp nhận file Excel định dạng .xlsx'));
+    else {
+      const err = new Error('Chỉ chấp nhận file Excel định dạng .xlsx');
+      err.statusCode = 400;
+      cb(err);
+    }
   },
 });
 
@@ -51,8 +57,8 @@ router.get('/provinces', cacheResponse('provinces:', 600_000), getProvinces);
 router.get('/import-template', authenticate, requireAdmin, downloadImportTemplateXlsx);
 
 // 2. Danh sách địa điểm du lịch & Chi tiết (Public hoặc Admin - cache 2 phút)
-router.get('/', cacheResponse('destinations:', 600_000), getDestinations);
-router.get('/:id', cacheResponse('destinations:', 600_000), getDestinationById);
+router.get('/', optionalAuthenticate, cacheResponse('destinations:', 600_000), getDestinations);
+router.get('/:id', optionalAuthenticate, cacheResponse('destinations:', 600_000), getDestinationById);
 
 // 3. Nghiệp vụ Quản trị viên (PB19 - Yêu cầu Token & Vai trò admin)
 const clearDestCache = invalidateOnMutation(['destinations:', 'provinces:', 'categories:']);

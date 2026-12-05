@@ -71,6 +71,16 @@ async function testPB12() {
       passCount++;
     }
 
+    // 4.5. Thành viên được mời xác nhận tham gia nhóm (POST /api/chat/groups/:id/respond)
+    await fetch(`http://127.0.0.1:5001/api/chat/groups/${groupId}/respond`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token2}`,
+      },
+      body: JSON.stringify({ action: 'accept' }),
+    });
+
     // 5. Kiểm thử Gửi tin nhắn & lưu vào bảng tin_nhans
     const sendRes = await fetch(`http://127.0.0.1:5001/api/chat/groups/${groupId}/messages`, {
       method: 'POST',
@@ -115,11 +125,12 @@ async function testPB12() {
     }
 
     console.log(`\n=== KẾT QUẢ: ${passCount}/5 KIỂM THỬ PB12 BACKEND HOÀN TOÀN ĐẠT CHUẨN 100% ===`);
-    if (passCount === 5) process.exit(0);
-    else process.exit(1);
+    process.exitCode = passCount === 5 ? 0 : 1;
   } catch (err) {
     console.error('[FAIL] Lỗi kiểm thử PB12:', err.message);
-    process.exit(1);
+    process.exitCode = 1;
+  } finally {
+    await prisma.$disconnect();
   }
 }
 

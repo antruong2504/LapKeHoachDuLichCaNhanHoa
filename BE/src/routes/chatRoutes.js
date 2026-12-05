@@ -28,7 +28,9 @@ const upload = multer({
     if (file.mimetype.startsWith('image/')) {
       cb(null, true);
     } else {
-      cb(new Error('Chỉ chấp nhận file hình ảnh định dạng JPG, PNG, WEBP'));
+      const err = new Error('Chỉ chấp nhận file hình ảnh định dạng JPG, PNG, WEBP');
+      err.statusCode = 400;
+      cb(err);
     }
   },
 });

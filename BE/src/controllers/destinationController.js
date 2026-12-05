@@ -6,6 +6,7 @@ import { removeDiacritics } from './categoryController.js';
 import { uploadImageToSupabase } from '../config/supabase.js';
 import { scoreDestinationSearch } from '../utils/vietnameseSearch.js';
 import { getOrSetCache, invalidateCache } from '../utils/memoryCache.js';
+import { parsePositiveBigInt } from '../utils/parseId.js';
 
 const PROVINCE_CACHE_TTL_MS = 5 * 60 * 1000;
 const invalidateReferenceCaches = () => {
@@ -108,6 +109,13 @@ export const getProvinces = async (req, res) => {
       data,
     });
   } catch (error) {
+    if (error.statusCode === 409) {
+      return res.status(409).json({
+        success: false,
+        conflict: true,
+        message: error.message,
+      });
+    }
     res.status(500).json({ success: false, message: error.message });
   }
 };
@@ -117,7 +125,7 @@ export const getProvinces = async (req, res) => {
 export const getDestinations = async (req, res) => {
   try {
     const page = Math.max(1, parseInt(req.query.page) || 1);
-    const limit = Math.max(1, parseInt(req.query.limit) || 10);
+    const limit = Math.min(10, Math.max(1, parseInt(req.query.limit) || 10));
     const skip = (page - 1) * limit;
 
     const {
@@ -132,17 +140,23 @@ export const getDestinations = async (req, res) => {
 
     const where = {};
 
-    // Lọc theo trạng thái xóa mềm
-    if (trang_thai && trang_thai !== 'all') {
-      where.trang_thai = trang_thai;
-    } else if (!req.user || req.user.vai_tro !== 'admin') {
-      // Người dùng bình thường chỉ xem địa điểm hiển thị
+    // Lọc theo trạng thái xóa mềm (chỉ Admin mới được phép lọc da_xoa hoặc xem all)
+    if (req.user?.vai_tro === 'admin') {
+      if (trang_thai && trang_thai !== 'all') {
+        where.trang_thai = trang_thai;
+      }
+    } else {
+      // Người dùng bình thường / khách vãng lai chỉ xem địa điểm hiển thị
       where.trang_thai = 'hien_thi';
     }
 
     // Lọc theo tỉnh thành
     if (tinh_thanh_id) {
-      where.tinh_thanh_id = BigInt(tinh_thanh_id);
+      const provId = parsePositiveBigInt(tinh_thanh_id);
+      if (!provId) {
+        return res.status(400).json({ success: false, message: 'Mã tỉnh / thành phố không hợp lệ' });
+      }
+      where.tinh_thanh_id = provId;
     }
 
     // Lọc theo cờ nổi bật
@@ -150,10 +164,11 @@ export const getDestinations = async (req, res) => {
       where.noi_bat = noi_bat === 'true' || noi_bat === true || noi_bat === '1';
     }
 
-    // Lọc theo điểm đánh giá tối thiểu
-    if (min_rating !== undefined && min_rating !== '' && !Number.isNaN(Number(min_rating))) {
-      where.diem_danh_gia_tb = { gte: Number(min_rating) };
-    }
+    // Lọc theo điểm đánh giá tối thiểu (lọc theo điểm trung bình thực tế từ danh_gias)
+    const minRatingNum =
+      min_rating !== undefined && min_rating !== '' && !Number.isNaN(Number(min_rating))
+        ? Number(min_rating)
+        : null;
 
     // Tìm kiếm thông minh tiếng Việt (có dấu/không dấu, hoa/thường, đa trường, chịu lỗi gõ nhầm)
     const hasSearch = Boolean(search && search.trim());
@@ -162,12 +177,19 @@ export const getDestinations = async (req, res) => {
     let catIds = [];
     const dmParam = req.query.danh_muc_ids || req.query.danh_muc_id;
     if (dmParam) {
-      if (Array.isArray(dmParam)) {
-        catIds = dmParam.map((id) => BigInt(id));
-      } else if (typeof dmParam === 'string' && dmParam.includes(',')) {
-        catIds = dmParam.split(',').map((id) => BigInt(id.trim())).filter(Boolean);
-      } else {
-        catIds = [BigInt(dmParam)];
+      const rawCatList = Array.isArray(dmParam)
+        ? dmParam
+        : typeof dmParam === 'string' && dmParam.includes(',')
+        ? dmParam.split(',')
+        : [dmParam];
+      for (const rawId of rawCatList) {
+        const trimmed = String(rawId || '').trim();
+        if (!trimmed) continue;
+        const parsedCat = parsePositiveBigInt(trimmed);
+        if (!parsedCat) {
+          return res.status(400).json({ success: false, message: 'Mã danh mục không hợp lệ' });
+        }
+        catIds.push(parsedCat);
       }
     }
 
@@ -178,14 +200,34 @@ export const getDestinations = async (req, res) => {
         },
       };
     } else if (req.query.nhom_danh_muc_id) {
+      const groupId = parsePositiveBigInt(req.query.nhom_danh_muc_id);
+      if (!groupId) {
+        return res.status(400).json({ success: false, message: 'Mã nhóm danh mục không hợp lệ' });
+      }
       where.dia_diem_danh_mucs = {
         some: {
           danh_muc: {
-            nhom_danh_muc_id: BigInt(req.query.nhom_danh_muc_id),
+            nhom_danh_muc_id: groupId,
           },
         },
       };
     }
+
+    const hasFilter = Boolean(
+      tinh_thanh_id ||
+        catIds.length > 0 ||
+        req.query.nhom_danh_muc_id ||
+        (noi_bat !== undefined && noi_bat !== '') ||
+        (min_rating !== undefined && min_rating !== '')
+    );
+
+    const getComputedRating = (d) => {
+      const reviews = d.danh_gias || [];
+      if (reviews.length === 0) return 0;
+      return Number(
+        (reviews.reduce((sum, g) => sum + Number(g.so_sao || 0), 0) / reviews.length).toFixed(1)
+      );
+    };
 
     // Sắp xếp
     let orderBy = { created_at: 'desc' };
@@ -194,6 +236,7 @@ export const getDestinations = async (req, res) => {
     if (sort === 'name_desc') orderBy = { ten_dia_diem: 'desc' };
     if (sort === 'price_asc') orderBy = { gia_tham_quan: 'asc' };
     if (sort === 'price_desc') orderBy = { gia_tham_quan: 'desc' };
+    if (sort === 'rating_desc') orderBy = [{ diem_danh_gia_tb: 'desc' }, { created_at: 'desc' }];
 
     const includeObj = {
       tinh_thanh: true,
@@ -227,6 +270,7 @@ export const getDestinations = async (req, res) => {
       });
 
       const scored = candidates
+        .filter((d) => (minRatingNum !== null ? getComputedRating(d) >= minRatingNum : true))
         .map((d) => ({ dest: d, score: scoreDestinationSearch(d, search.trim()) }))
         .filter((item) => item.score > 0);
 
@@ -248,6 +292,40 @@ export const getDestinations = async (req, res) => {
             )
           : 0;
       destinations = scored.slice(skip, skip + limit).map((item) => item.dest);
+    } else if (minRatingNum !== null || (!sort && hasFilter) || sort === 'rating_desc') {
+      // PB05 tiêu chí 8: Khi chỉ lọc (không có từ khóa và không chọn sort khác), sắp xếp theo điểm đánh giá giảm dần
+      const rawCandidates = await prisma.dia_diems.findMany({
+        where,
+        orderBy: sort && sort !== 'rating_desc' ? orderBy : { created_at: 'desc' },
+        include: includeObj,
+      });
+
+      const candidates =
+        minRatingNum !== null
+          ? rawCandidates.filter((d) => getComputedRating(d) >= minRatingNum)
+          : rawCandidates;
+
+      if (!sort || sort === 'rating_desc') {
+        candidates.sort((a, b) => {
+          const diff = getComputedRating(b) - getComputedRating(a);
+          if (diff !== 0) return diff;
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        });
+      }
+
+      total = candidates.length;
+      totalFeatured = candidates.filter((d) => d.noi_bat).length;
+      const allReviews = candidates.flatMap((d) => d.danh_gias || []);
+      avgRating =
+        allReviews.length > 0
+          ? Number(
+              (
+                allReviews.reduce((sum, g) => sum + Number(g.so_sao || 0), 0) /
+                allReviews.length
+              ).toFixed(2)
+            )
+          : 0;
+      destinations = candidates.slice(skip, skip + limit);
     } else {
       const [cnt, list, featCnt, ratingAgg] = await Promise.all([
         prisma.dia_diems.count({ where }),
@@ -290,6 +368,13 @@ export const getDestinations = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error.statusCode === 409) {
+      return res.status(409).json({
+        success: false,
+        conflict: true,
+        message: error.message,
+      });
+    }
     res.status(500).json({ success: false, message: error.message });
   }
 };
@@ -323,7 +408,7 @@ export const getDestinationById = async (req, res) => {
       },
     });
 
-    if (!destination) {
+    if (!destination || (destination.trang_thai === 'da_xoa' && req.user?.vai_tro !== 'admin')) {
       return res.status(404).json({
         success: false,
         message: 'Không tìm thấy địa điểm du lịch',
@@ -335,6 +420,13 @@ export const getDestinationById = async (req, res) => {
       data: formatDestination(destination),
     });
   } catch (error) {
+    if (error.statusCode === 409) {
+      return res.status(409).json({
+        success: false,
+        conflict: true,
+        message: error.message,
+      });
+    }
     res.status(500).json({ success: false, message: error.message });
   }
 };
@@ -386,18 +478,71 @@ export const createDestination = async (req, res) => {
       hinh_anh_phu,
     } = req.body;
 
-    if (!ten_dia_diem || !ten_dia_diem.trim()) {
+    if (typeof ten_dia_diem !== 'string' || !ten_dia_diem.trim()) {
       return res.status(400).json({
         success: false,
         message: 'Tên địa điểm du lịch không được để trống',
       });
     }
 
-    if (!tinh_thanh_id) {
+    const tinhThanhId = parsePositiveBigInt(tinh_thanh_id);
+    if (!tinhThanhId) {
       return res.status(400).json({
         success: false,
-        message: 'Vui lòng chọn Tỉnh / Thành phố cho địa điểm',
+        message: 'Vui lòng chọn Tỉnh / Thành phố hợp lệ cho địa điểm',
       });
+    }
+
+    const hasVal = (v) => v !== undefined && v !== '' && v !== null;
+    if (hasVal(vi_do)) {
+      const lat = Number(vi_do);
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+        return res.status(400).json({ success: false, message: 'Vĩ độ phải nằm trong khoảng từ -90 đến 90' });
+      }
+    }
+    if (hasVal(kinh_do)) {
+      const lng = Number(kinh_do);
+      if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+        return res.status(400).json({ success: false, message: 'Kinh độ phải nằm trong khoảng từ -180 đến 180' });
+      }
+    }
+    if (hasVal(gia_tham_quan)) {
+      const price = Number(gia_tham_quan);
+      if (!Number.isFinite(price) || price < 0) {
+        return res.status(400).json({ success: false, message: 'Giá tham quan không được âm' });
+      }
+    }
+
+    const province = await prisma.tinh_thanh_phos.findUnique({
+      where: { id: tinhThanhId },
+      select: { id: true },
+    });
+    if (!province) {
+      return res.status(400).json({
+        success: false,
+        message: 'Tỉnh / Thành phố không tồn tại trong hệ thống',
+      });
+    }
+
+    let validCatIds = [];
+    if (Array.isArray(danh_muc_ids) && danh_muc_ids.length > 0) {
+      const parsed = danh_muc_ids.map(parsePositiveBigInt);
+      if (parsed.some((c) => c === null)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Danh mục không hợp lệ',
+        });
+      }
+      validCatIds = [...new Set(parsed)];
+      const existingCatCount = await prisma.danh_mucs.count({
+        where: { id: { in: validCatIds } },
+      });
+      if (existingCatCount !== validCatIds.length) {
+        return res.status(400).json({
+          success: false,
+          message: 'Một hoặc nhiều danh mục không tồn tại trong hệ thống',
+        });
+      }
     }
 
     // Thực hiện trong Transaction để đảm bảo tính toàn vẹn
@@ -406,7 +551,7 @@ export const createDestination = async (req, res) => {
       const newDest = await tx.dia_diems.create({
         data: {
           ten_dia_diem: ten_dia_diem.trim(),
-          tinh_thanh_id: BigInt(tinh_thanh_id),
+          tinh_thanh_id: tinhThanhId,
           mo_ta_ngan: mo_ta_ngan ? mo_ta_ngan.trim() : null,
           mo_ta_chi_tiet: mo_ta_chi_tiet ? mo_ta_chi_tiet.trim() : null,
           dia_chi: dia_chi ? dia_chi.trim() : null,
@@ -423,10 +568,10 @@ export const createDestination = async (req, res) => {
       });
 
       // 2. Gắn các danh mục liên kết nếu có
-      if (Array.isArray(danh_muc_ids) && danh_muc_ids.length > 0) {
-        const relations = danh_muc_ids.map((dmId) => ({
+      if (validCatIds.length > 0) {
+        const relations = validCatIds.map((dmId) => ({
           dia_diem_id: newDest.id,
-          danh_muc_id: BigInt(dmId),
+          danh_muc_id: dmId,
         }));
         await tx.dia_diem_danh_mucs.createMany({
           data: relations,
@@ -462,6 +607,13 @@ export const createDestination = async (req, res) => {
       data: formatDestination(created),
     });
   } catch (error) {
+    if (error.statusCode === 409) {
+      return res.status(409).json({
+        success: false,
+        conflict: true,
+        message: error.message,
+      });
+    }
     res.status(500).json({ success: false, message: error.message });
   }
 };
@@ -511,14 +663,57 @@ export const updateDestination = async (req, res) => {
       });
     }
 
+    if (ten_dia_diem !== undefined && (typeof ten_dia_diem !== 'string' || !ten_dia_diem.trim())) {
+      return res.status(400).json({ success: false, message: 'Tên địa điểm du lịch không hợp lệ' });
+    }
+
+    const hasVal = (v) => v !== undefined && v !== '' && v !== null;
+    if (hasVal(vi_do)) {
+      const lat = Number(vi_do);
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+        return res.status(400).json({ success: false, message: 'Vĩ độ phải nằm trong khoảng từ -90 đến 90' });
+      }
+    }
+    if (hasVal(kinh_do)) {
+      const lng = Number(kinh_do);
+      if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+        return res.status(400).json({ success: false, message: 'Kinh độ phải nằm trong khoảng từ -180 đến 180' });
+      }
+    }
+    if (hasVal(gia_tham_quan)) {
+      const price = Number(gia_tham_quan);
+      if (!Number.isFinite(price) || price < 0) {
+        return res.status(400).json({ success: false, message: 'Giá tham quan không được âm' });
+      }
+    }
+
+    let parsedTinhThanhId = null;
+    if (tinh_thanh_id !== undefined) {
+      parsedTinhThanhId = parsePositiveBigInt(tinh_thanh_id);
+      if (!parsedTinhThanhId) {
+        return res.status(400).json({ success: false, message: 'Mã Tỉnh / Thành phố không hợp lệ' });
+      }
+      const province = await prisma.tinh_thanh_phos.findUnique({
+        where: { id: parsedTinhThanhId },
+        select: { id: true },
+      });
+      if (!province) {
+        return res.status(400).json({ success: false, message: 'Tỉnh / Thành phố không tồn tại trong hệ thống' });
+      }
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
       // 1. Cập nhật thông tin chính & tăng phien_ban + 1
       const updateData = {
         phien_ban: existing.phien_ban + 1,
       };
 
-      if (ten_dia_diem !== undefined) updateData.ten_dia_diem = ten_dia_diem.trim();
-      if (tinh_thanh_id !== undefined) updateData.tinh_thanh_id = BigInt(tinh_thanh_id);
+      if (ten_dia_diem !== undefined) {
+        updateData.ten_dia_diem = ten_dia_diem.trim();
+      }
+      if (parsedTinhThanhId !== null) {
+        updateData.tinh_thanh_id = parsedTinhThanhId;
+      }
       if (mo_ta_ngan !== undefined) updateData.mo_ta_ngan = mo_ta_ngan ? mo_ta_ngan.trim() : null;
       if (mo_ta_chi_tiet !== undefined) updateData.mo_ta_chi_tiet = mo_ta_chi_tiet ? mo_ta_chi_tiet.trim() : null;
       if (dia_chi !== undefined) updateData.dia_chi = dia_chi ? dia_chi.trim() : null;
@@ -535,10 +730,27 @@ export const updateDestination = async (req, res) => {
       if (noi_bat !== undefined) updateData.noi_bat = Boolean(noi_bat);
       if (trang_thai !== undefined) updateData.trang_thai = trang_thai;
 
-      const dest = await tx.dia_diems.update({
-        where: { id },
-        data: updateData,
+      const updateResult = await tx.dia_diems.updateMany({
+        where: {
+          id,
+          ...(phien_ban !== undefined ? { phien_ban: Number(phien_ban) } : {}),
+        },
+        data: {
+          ...updateData,
+          phien_ban: { increment: 1 },
+        },
       });
+
+      if (updateResult.count === 0) {
+        const conflictErr = new Error(
+          'Dữ liệu địa điểm đã được cập nhật bởi một người quản trị khác. Vui lòng tải lại trang để xem thông tin mới nhất.'
+        );
+        conflictErr.statusCode = 409;
+        conflictErr.conflict = true;
+        throw conflictErr;
+      }
+
+      const dest = { id };
 
       // 2. Cập nhật danh mục con nếu danh sách được gửi lên
       if (Array.isArray(danh_muc_ids)) {
@@ -591,6 +803,13 @@ export const updateDestination = async (req, res) => {
       data: formatDestination(fullResult),
     });
   } catch (error) {
+    if (error.statusCode === 409) {
+      return res.status(409).json({
+        success: false,
+        conflict: true,
+        message: error.message,
+      });
+    }
     res.status(500).json({ success: false, message: error.message });
   }
 };
@@ -625,6 +844,13 @@ export const toggleFeatured = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error.statusCode === 409) {
+      return res.status(409).json({
+        success: false,
+        conflict: true,
+        message: error.message,
+      });
+    }
     res.status(500).json({ success: false, message: error.message });
   }
 };
@@ -662,6 +888,13 @@ export const deleteDestination = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error.statusCode === 409) {
+      return res.status(409).json({
+        success: false,
+        conflict: true,
+        message: error.message,
+      });
+    }
     res.status(500).json({ success: false, message: error.message });
   }
 };
@@ -698,6 +931,13 @@ export const restoreDestination = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error.statusCode === 409) {
+      return res.status(409).json({
+        success: false,
+        conflict: true,
+        message: error.message,
+      });
+    }
     res.status(500).json({ success: false, message: error.message });
   }
 };
@@ -744,6 +984,13 @@ export const uploadDestinationImage = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error.statusCode === 409) {
+      return res.status(409).json({
+        success: false,
+        conflict: true,
+        message: error.message,
+      });
+    }
     res.status(500).json({ success: false, message: error.message });
   }
 };
@@ -1092,6 +1339,13 @@ export const bulkImportDestinations = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error.statusCode === 409) {
+      return res.status(409).json({
+        success: false,
+        conflict: true,
+        message: error.message,
+      });
+    }
     res.status(500).json({ success: false, message: error.message });
   }
 };
@@ -1315,6 +1569,13 @@ export const downloadImportTemplateXlsx = async (req, res) => {
     await workbook.xlsx.write(res);
     res.end();
   } catch (error) {
+    if (error.statusCode === 409) {
+      return res.status(409).json({
+        success: false,
+        conflict: true,
+        message: error.message,
+      });
+    }
     res.status(500).json({ success: false, message: error.message });
   }
 };

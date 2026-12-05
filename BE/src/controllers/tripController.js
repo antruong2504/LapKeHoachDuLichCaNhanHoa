@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import { createAndEmitNotification } from './notificationController.js';
+import { parsePositiveBigInt } from '../utils/parseId.js';
 
 // Helper serialize BigInt & Decimal cho JSON response (kèm dữ liệu AI phong phú từ bản nháp gốc nếu có)
 const serializeTrip = (trip) => {
@@ -148,7 +149,7 @@ export const createManualTrip = async (req, res) => {
     } = req.body;
 
     // 1. Validation thông tin bắt buộc
-    if (!ten_lich_trinh || !ten_lich_trinh.trim()) {
+    if (typeof ten_lich_trinh !== 'string' || !ten_lich_trinh.trim()) {
       return res.status(400).json({
         success: false,
         message: 'Vui lòng nhập tên lịch trình',
@@ -156,11 +157,12 @@ export const createManualTrip = async (req, res) => {
       });
     }
 
-    if (!tinh_thanh_id) {
+    const parsedTinhThanhId = parsePositiveBigInt(tinh_thanh_id);
+    if (!parsedTinhThanhId) {
       return res.status(400).json({
         success: false,
-        message: 'Vui lòng chọn tỉnh / thành phố cho chuyến đi',
-        errors: [{ field: 'tinh_thanh_id', message: 'Tỉnh thành là bắt buộc' }],
+        message: 'Vui lòng chọn tỉnh / thành phố hợp lệ cho chuyến đi',
+        errors: [{ field: 'tinh_thanh_id', message: 'Tỉnh thành không hợp lệ' }],
       });
     }
 
@@ -182,6 +184,19 @@ export const createManualTrip = async (req, res) => {
       });
     }
 
+    const todayVn = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+    const startVn =
+      typeof ngay_bat_dau === 'string' && /^\d{4}-\d{2}-\d{2}/.test(ngay_bat_dau.trim())
+        ? ngay_bat_dau.trim().slice(0, 10)
+        : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(startDate);
+    if (startVn < todayVn) {
+      return res.status(400).json({
+        success: false,
+        message: 'Ngày bắt đầu không được ở trong quá khứ',
+        errors: [{ field: 'ngay_bat_dau', message: 'Ngày bắt đầu không được ở trong quá khứ' }],
+      });
+    }
+
     if (endDate < startDate) {
       return res.status(400).json({
         success: false,
@@ -190,14 +205,29 @@ export const createManualTrip = async (req, res) => {
       });
     }
 
-    const diffDays = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
-    if (diffDays > 14) {
-      return res.status(400).json({
-        success: false,
-        message: 'Hệ thống hỗ trợ lịch trình tối đa 14 ngày',
-        errors: [{ field: 'ngay_ket_thuc', message: 'Số ngày vượt quá giới hạn 14 ngày' }],
-      });
+    if (so_nguoi !== undefined && so_nguoi !== null && so_nguoi !== '') {
+      const numPeople = typeof so_nguoi === 'boolean' ? NaN : Number(so_nguoi);
+      if (!Number.isInteger(numPeople) || numPeople < 1) {
+        return res.status(400).json({
+          success: false,
+          message: 'Số lượng người phải là số nguyên dương lớn hơn 0',
+          errors: [{ field: 'so_nguoi', message: 'Số người không hợp lệ' }],
+        });
+      }
     }
+
+    if (ngan_sach_du_kien !== undefined && ngan_sach_du_kien !== null && ngan_sach_du_kien !== '') {
+      const numBudget = typeof ngan_sach_du_kien === 'boolean' ? NaN : Number(ngan_sach_du_kien);
+      if (!Number.isFinite(numBudget) || numBudget < 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Ngân sách dự kiến không được âm',
+          errors: [{ field: 'ngan_sach_du_kien', message: 'Ngân sách không hợp lệ' }],
+        });
+      }
+    }
+
+    const diffDays = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
 
     if (!Array.isArray(danh_sach_ngay) || danh_sach_ngay.length === 0) {
       return res.status(400).json({
@@ -209,7 +239,7 @@ export const createManualTrip = async (req, res) => {
 
     // 2. Kiểm tra tỉnh thành hợp lệ
     const province = await prisma.tinh_thanh_phos.findUnique({
-      where: { id: BigInt(tinh_thanh_id) },
+      where: { id: parsedTinhThanhId },
     });
     if (!province) {
       return res.status(404).json({
@@ -240,12 +270,25 @@ export const createManualTrip = async (req, res) => {
       });
     });
 
-    const dbPlaces = placeIds.length > 0
+    const uniquePlaceIds = [...new Set(placeIds.map((p) => p.toString()))];
+    const dbPlaces = uniquePlaceIds.length > 0
       ? await prisma.dia_diems.findMany({
-          where: { id: { in: placeIds } },
+          where: { id: { in: uniquePlaceIds.map((idStr) => BigInt(idStr)) } },
         })
       : [];
     const placeMap = new Map(dbPlaces.map((p) => [p.id.toString(), p]));
+
+    const invalidOrDeletedPlace = uniquePlaceIds.find((idStr) => {
+      const place = placeMap.get(idStr);
+      return !place || place.trang_thai === 'da_xoa';
+    });
+    if (invalidOrDeletedPlace) {
+      return res.status(400).json({
+        success: false,
+        message: 'Một hoặc nhiều địa điểm trong lịch trình không tồn tại hoặc đã bị xóa. Vui lòng chọn địa điểm khác thay thế.',
+        data: null,
+      });
+    }
 
     // 5. Sử dụng Prisma Transaction để lưu dữ liệu an toàn vào Cloud Database
     const newTrip = await prisma.$transaction(
@@ -516,8 +559,27 @@ export const updateTrip = async (req, res) => {
       });
     }
 
-    await prisma.lich_trinhs.update({
-      where: { id: tripId },
+    if (ten_lich_trinh !== undefined && (typeof ten_lich_trinh !== 'string' || !ten_lich_trinh.trim())) {
+      return res.status(400).json({ success: false, message: 'Tên lịch trình không hợp lệ' });
+    }
+    if (ngan_sach_du_kien !== undefined) {
+      const numBudget = ngan_sach_du_kien === '' || ngan_sach_du_kien === null || typeof ngan_sach_du_kien === 'boolean' ? NaN : Number(ngan_sach_du_kien);
+      if (!Number.isFinite(numBudget) || numBudget < 0) {
+        return res.status(400).json({ success: false, message: 'Ngân sách dự kiến không được âm' });
+      }
+    }
+    if (so_nguoi !== undefined) {
+      const numPeople = so_nguoi === '' || so_nguoi === null || typeof so_nguoi === 'boolean' ? NaN : Number(so_nguoi);
+      if (!Number.isInteger(numPeople) || numPeople < 1) {
+        return res.status(400).json({ success: false, message: 'Số lượng người phải là số nguyên dương lớn hơn 0' });
+      }
+    }
+
+    const updateResult = await prisma.lich_trinhs.updateMany({
+      where: {
+        id: tripId,
+        ...(phien_ban !== undefined ? { phien_ban: Number(phien_ban) } : {}),
+      },
       data: {
         ...(ten_lich_trinh && { ten_lich_trinh: ten_lich_trinh.trim() }),
         ...(ngan_sach_du_kien !== undefined && { ngan_sach_du_kien: Number(ngan_sach_du_kien) }),
@@ -526,6 +588,13 @@ export const updateTrip = async (req, res) => {
         phien_ban: { increment: 1 },
       },
     });
+
+    if (updateResult.count === 0) {
+      return res.status(409).json({
+        success: false,
+        message: 'Lịch trình đã được chỉnh sửa bởi phiên khác. Vui lòng tải lại trang.',
+      });
+    }
 
     const fullUpdated = await loadFullTrip(tripId, userId);
 
@@ -1049,12 +1118,19 @@ export const deleteTrip = async (req, res) => {
     const userId = req.user.id;
     const tripId = BigInt(req.params.id);
 
-    const existing = await prisma.lich_trinhs.findFirst({
-      where: { id: tripId, ...tripAccessWhere(userId) },
+    const existing = await prisma.lich_trinhs.findUnique({
+      where: { id: tripId },
     });
 
     if (!existing) {
       return res.status(404).json({ success: false, message: 'Không tìm thấy lịch trình cần xóa' });
+    }
+
+    if (existing.tai_khoan_id !== BigInt(userId)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Chỉ chủ sở hữu mới có quyền xóa lịch trình này',
+      });
     }
 
     await prisma.lich_trinhs.delete({

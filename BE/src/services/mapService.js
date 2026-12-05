@@ -69,8 +69,8 @@ export const calculateHaversineDistance = (lat1, lon1, lat2, lon2) => {
 };
 
 /**
- * Thuật toán TSP (Traveling Salesperson Problem) Nearest Neighbor:
- * Tối ưu hóa thứ tự tham quan các địa điểm để quãng đường ngắn nhất (PB06 - tối đa 10 địa điểm)
+ * Thuật toán TSP chính xác (Held-Karp Dynamic Programming):
+ * Tìm thứ tự tham quan có tổng quãng đường ngắn nhất tuyệt đối (PB06 - tối đa 10 địa điểm).
  */
 export const optimizeRouteOrder = (startPoint, places, returnToStart = false) => {
   if (!places || places.length === 0) return [];
@@ -78,35 +78,80 @@ export const optimizeRouteOrder = (startPoint, places, returnToStart = false) =>
 
   // Giới hạn tối đa 10 địa điểm theo quy định PB06
   const limitedPlaces = places.slice(0, 10);
-  const unvisited = [...limitedPlaces];
-  const route = [];
+  const n = limitedPlaces.length;
 
-  let current = startPoint;
+  const distFromStart = limitedPlaces.map((p) =>
+    calculateHaversineDistance(
+      Number(startPoint.vi_do),
+      Number(startPoint.kinh_do),
+      Number(p.vi_do),
+      Number(p.kinh_do)
+    )
+  );
 
-  while (unvisited.length > 0) {
-    let nearestIndex = 0;
-    let shortestDist = Infinity;
-
-    for (let i = 0; i < unvisited.length; i++) {
-      const p = unvisited[i];
-      const dist = calculateHaversineDistance(
-        Number(current.vi_do),
-        Number(current.kinh_do),
-        Number(p.vi_do),
-        Number(p.kinh_do)
+  const dist = Array.from({ length: n }, () => new Array(n).fill(0));
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const d = calculateHaversineDistance(
+        Number(limitedPlaces[i].vi_do),
+        Number(limitedPlaces[i].kinh_do),
+        Number(limitedPlaces[j].vi_do),
+        Number(limitedPlaces[j].kinh_do)
       );
-      if (dist < shortestDist) {
-        shortestDist = dist;
-        nearestIndex = i;
-      }
+      dist[i][j] = d;
+      dist[j][i] = d;
     }
-
-    const [nearestPlace] = unvisited.splice(nearestIndex, 1);
-    route.push(nearestPlace);
-    current = nearestPlace;
   }
 
-  return route;
+  const numMasks = 1 << n;
+  const dp = new Float64Array(numMasks * n).fill(Infinity);
+  const parent = new Int8Array(numMasks * n).fill(-1);
+
+  for (let i = 0; i < n; i++) {
+    dp[(1 << i) * n + i] = distFromStart[i];
+  }
+
+  for (let mask = 1; mask < numMasks; mask++) {
+    for (let last = 0; last < n; last++) {
+      if ((mask & (1 << last)) === 0) continue;
+      const curCost = dp[mask * n + last];
+      if (!Number.isFinite(curCost)) continue;
+
+      for (let next = 0; next < n; next++) {
+        if (mask & (1 << next)) continue;
+        const nextMask = mask | (1 << next);
+        const nextIdx = nextMask * n + next;
+        const cand = curCost + dist[last][next];
+        if (cand < dp[nextIdx]) {
+          dp[nextIdx] = cand;
+          parent[nextIdx] = last;
+        }
+      }
+    }
+  }
+
+  const fullMask = numMasks - 1;
+  let bestLast = 0;
+  let bestTotal = Infinity;
+  for (let last = 0; last < n; last++) {
+    const total = dp[fullMask * n + last] + (returnToStart ? distFromStart[last] : 0);
+    if (total < bestTotal) {
+      bestTotal = total;
+      bestLast = last;
+    }
+  }
+
+  const orderIndices = new Array(n);
+  let mask = fullMask;
+  let curr = bestLast;
+  for (let pos = n - 1; pos >= 0; pos--) {
+    orderIndices[pos] = curr;
+    const prev = parent[mask * n + curr];
+    mask ^= 1 << curr;
+    curr = prev;
+  }
+
+  return orderIndices.map((idx) => limitedPlaces[idx]);
 };
 
 /**
@@ -157,20 +202,23 @@ export const fetchOsrmRoute = async (coordinates) => {
         totalDurationMin: Math.round(primaryRoute.duration / 60),
         legs,
         geometry: primaryRoute.geometry, // GeoJSON Coordinates [ [lon, lat], ... ]
+        is_estimated: false,
+        canh_bao: null,
+        osrm_error: null,
       };
       osrmCache.set(coordsString, { data: result, timestamp: Date.now() });
       return result;
     }
 
     // Fallback: tính xấp xỉ bằng Haversine nếu OSRM không có route
-    return calculateFallbackRoute(coordinates);
+    return calculateFallbackRoute(coordinates, 'Dịch vụ định tuyến OSRM không trả về lộ trình');
   } catch (error) {
     console.warn('OSRM routing request warning (fallback to Haversine):', error.message);
-    return calculateFallbackRoute(coordinates);
+    return calculateFallbackRoute(coordinates, error.message);
   }
 };
 
-const calculateFallbackRoute = (coordinates) => {
+const calculateFallbackRoute = (coordinates, errorMessage = 'Không thể kết nối dịch vụ OSRM') => {
   let totalKm = 0;
   let totalMin = 0;
   const legs = [];
@@ -193,5 +241,9 @@ const calculateFallbackRoute = (coordinates) => {
     totalDurationMin: totalMin,
     legs,
     geometry: null,
+    is_estimated: true,
+    canh_bao:
+      'Không thể kết nối dịch vụ bản đồ OSRM. Quãng đường và thời gian đang được ước lượng; vui lòng thử lại sau.',
+    osrm_error: errorMessage,
   };
 };

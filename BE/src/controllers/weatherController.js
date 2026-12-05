@@ -1,6 +1,7 @@
 import { getWeatherForecast, geocodeCityName } from '../services/weatherService.js';
 import prisma from '../config/db.js';
 import { createAndEmitNotification } from './notificationController.js';
+import { parsePositiveBigInt } from '../utils/parseId.js';
 
 const CITY_COORDS = {
   'Đà Nẵng': { lat: 16.0544, lon: 108.2022 },
@@ -59,8 +60,15 @@ export const getWeather = async (req, res) => {
 
     // Nếu truyền tinh_thanh_id, tra cứu tên tỉnh thành từ CSDL
     if (tinh_thanh_id) {
+      const provId = parsePositiveBigInt(tinh_thanh_id);
+      if (!provId) {
+        return res.status(400).json({
+          success: false,
+          message: 'Mã tỉnh / thành phố không hợp lệ',
+        });
+      }
       const province = await prisma.tinh_thanh_phos.findUnique({
-        where: { id: BigInt(tinh_thanh_id) },
+        where: { id: provId },
       });
       if (province) {
         cityName = province.ten_tinh_thanh;
@@ -93,7 +101,7 @@ export const getWeather = async (req, res) => {
       },
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error.statusCode || 500).json({ success: false, message: error.message, data: null });
   }
 };
 

@@ -2,11 +2,17 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import prisma from '../config/db.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'tripmate_super_secret_jwt_key_2026_dtu_group1';
+const getJwtSecret = () => {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret) {
+    throw new Error('Thiếu cấu hình biến môi trường JWT_SECRET');
+  }
+  return secret;
+};
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 
 const generateToken = (userId, vaiTro) => {
-  return jwt.sign({ id: userId.toString(), vai_tro: vaiTro }, JWT_SECRET, {
+  return jwt.sign({ id: userId.toString(), vai_tro: vaiTro }, getJwtSecret(), {
     expiresIn: JWT_EXPIRES_IN,
   });
 };
@@ -15,7 +21,26 @@ const generateToken = (userId, vaiTro) => {
 // @route POST /api/auth/register
 export const register = async (req, res) => {
   try {
-    let { ten_dang_nhap, ho_ten, email, so_dien_thoai, mat_khau, xac_nhan_mat_khau } = req.body;
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    let { ten_dang_nhap, ho_ten, email, so_dien_thoai, mat_khau, xac_nhan_mat_khau } = body;
+
+    // Kiểm tra kiểu dữ liệu (tránh TypeError khi gửi number/boolean/object)
+    const isNonString = (val) => val !== undefined && val !== null && typeof val !== 'string';
+    const typeErrors = [];
+    if (isNonString(ten_dang_nhap)) typeErrors.push({ field: 'ten_dang_nhap', message: 'Tên đăng nhập phải là chuỗi ký tự' });
+    if (isNonString(ho_ten)) typeErrors.push({ field: 'ho_ten', message: 'Họ và tên phải là chuỗi ký tự' });
+    if (isNonString(email)) typeErrors.push({ field: 'email', message: 'Email phải là chuỗi ký tự' });
+    if (isNonString(so_dien_thoai)) typeErrors.push({ field: 'so_dien_thoai', message: 'Số điện thoại phải là chuỗi ký tự' });
+    if (isNonString(mat_khau)) typeErrors.push({ field: 'mat_khau', message: 'Mật khẩu phải là chuỗi ký tự' });
+    if (isNonString(xac_nhan_mat_khau)) typeErrors.push({ field: 'xac_nhan_mat_khau', message: 'Xác nhận mật khẩu phải là chuỗi ký tự' });
+    if (typeErrors.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Dữ liệu đầu vào không đúng định dạng',
+        data: null,
+        errors: typeErrors,
+      });
+    }
 
     // Chuẩn hóa dữ liệu
     ten_dang_nhap = ten_dang_nhap ? ten_dang_nhap.trim().toLowerCase() : '';
@@ -24,10 +49,20 @@ export const register = async (req, res) => {
     so_dien_thoai = so_dien_thoai ? so_dien_thoai.trim() : '';
 
     // Validation cơ bản
-    if (!ten_dang_nhap || !ho_ten || !email || !so_dien_thoai || !mat_khau) {
+    const missingErrors = [];
+    if (!ten_dang_nhap) missingErrors.push({ field: 'ten_dang_nhap', message: 'Vui lòng nhập tên đăng nhập' });
+    if (!ho_ten) missingErrors.push({ field: 'ho_ten', message: 'Vui lòng nhập họ và tên' });
+    if (!email) missingErrors.push({ field: 'email', message: 'Vui lòng nhập email' });
+    if (!so_dien_thoai) missingErrors.push({ field: 'so_dien_thoai', message: 'Vui lòng nhập số điện thoại' });
+    if (!mat_khau) missingErrors.push({ field: 'mat_khau', message: 'Vui lòng nhập mật khẩu' });
+    if (!xac_nhan_mat_khau) missingErrors.push({ field: 'xac_nhan_mat_khau', message: 'Vui lòng xác nhận mật khẩu' });
+
+    if (missingErrors.length > 0) {
       return res.status(400).json({
         success: false,
         message: 'Vui lòng điền đầy đủ các thông tin bắt buộc',
+        data: null,
+        errors: missingErrors,
       });
     }
 
@@ -35,6 +70,7 @@ export const register = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Mật khẩu xác nhận không khớp',
+        data: null,
         errors: [{ field: 'xac_nhan_mat_khau', message: 'Mật khẩu xác nhận không khớp' }],
       });
     }
@@ -45,6 +81,7 @@ export const register = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Mật khẩu phải có ít nhất 8 ký tự, bao gồm chữ hoa, chữ số và ký tự đặc biệt',
+        data: null,
         errors: [{ field: 'mat_khau', message: 'Mật khẩu chưa đủ mạnh' }],
       });
     }
@@ -54,6 +91,7 @@ export const register = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0',
+        data: null,
         errors: [{ field: 'so_dien_thoai', message: 'Số điện thoại không hợp lệ' }],
       });
     }
@@ -64,6 +102,7 @@ export const register = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Định dạng email không hợp lệ',
+        data: null,
         errors: [{ field: 'email', message: 'Email không đúng định dạng' }],
       });
     }
@@ -81,13 +120,23 @@ export const register = async (req, res) => {
 
     if (existing) {
       let field = 'Tài khoản';
-      if (existing.ten_dang_nhap === ten_dang_nhap) field = 'Tên đăng nhập';
-      else if (existing.email === email) field = 'Email';
-      else if (existing.so_dien_thoai === so_dien_thoai) field = 'Số điện thoại';
+      let fieldKey = 'ten_dang_nhap';
+      if (existing.ten_dang_nhap === ten_dang_nhap) {
+        field = 'Tên đăng nhập';
+        fieldKey = 'ten_dang_nhap';
+      } else if (existing.email === email) {
+        field = 'Email';
+        fieldKey = 'email';
+      } else if (existing.so_dien_thoai === so_dien_thoai) {
+        field = 'Số điện thoại';
+        fieldKey = 'so_dien_thoai';
+      }
 
       return res.status(400).json({
         success: false,
         message: `${field} đã được sử dụng trong hệ thống`,
+        data: null,
+        errors: [{ field: fieldKey, message: `${field} đã được sử dụng trong hệ thống` }],
       });
     }
 
@@ -105,13 +154,10 @@ export const register = async (req, res) => {
       },
     });
 
-    const token = generateToken(user.id, user.vai_tro);
-
     res.status(201).json({
       success: true,
       message: 'Đăng ký tài khoản thành công',
       data: {
-        token,
         user: {
           id: user.id.toString(),
           ten_dang_nhap: user.ten_dang_nhap,
@@ -121,9 +167,10 @@ export const register = async (req, res) => {
           anh_dai_dien: user.anh_dai_dien,
         },
       },
+      errors: null,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message, data: null, errors: null });
   }
 };
 
@@ -131,12 +178,36 @@ export const register = async (req, res) => {
 // @route POST /api/auth/login
 export const login = async (req, res) => {
   try {
-    const { ten_dang_nhap, mat_khau } = req.body;
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const { ten_dang_nhap, mat_khau } = body;
 
-    if (!ten_dang_nhap || !mat_khau) {
+    const isNonString = (val) => val !== undefined && val !== null && typeof val !== 'string';
+    const typeErrors = [];
+    if (isNonString(ten_dang_nhap)) typeErrors.push({ field: 'ten_dang_nhap', message: 'Tên đăng nhập phải là chuỗi ký tự' });
+    if (isNonString(mat_khau)) typeErrors.push({ field: 'mat_khau', message: 'Mật khẩu phải là chuỗi ký tự' });
+    if (typeErrors.length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Dữ liệu đầu vào không đúng định dạng',
+        data: null,
+        errors: typeErrors,
+      });
+    }
+
+    const loginErrors = [];
+    if (!ten_dang_nhap || !ten_dang_nhap.trim()) {
+      loginErrors.push({ field: 'ten_dang_nhap', message: 'Vui lòng nhập tên đăng nhập' });
+    }
+    if (!mat_khau) {
+      loginErrors.push({ field: 'mat_khau', message: 'Vui lòng nhập mật khẩu' });
+    }
+
+    if (loginErrors.length > 0) {
       return res.status(400).json({
         success: false,
         message: 'Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu',
+        data: null,
+        errors: loginErrors,
       });
     }
 
@@ -156,6 +227,8 @@ export const login = async (req, res) => {
       return res.status(401).json({
         success: false,
         message: 'Tên đăng nhập hoặc mật khẩu không chính xác',
+        data: null,
+        errors: null,
       });
     }
 
@@ -168,6 +241,7 @@ export const login = async (req, res) => {
           trang_thai: 'bi_khoa',
           ly_do_khoa: user.ly_do_khoa,
         },
+        errors: null,
       });
     }
 
@@ -188,9 +262,10 @@ export const login = async (req, res) => {
           anh_dai_dien: user.anh_dai_dien,
         },
       },
+      errors: null,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message, data: null, errors: null });
   }
 };
 
@@ -205,8 +280,9 @@ export const getMe = async (req, res) => {
         ...req.user,
         id: req.user.id.toString(),
       },
+      errors: null,
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message, data: null, errors: null });
   }
 };

@@ -47,7 +47,7 @@ export const getMyFavorites = async (req, res) => {
   try {
     const userId = BigInt(req.user.id);
     const page = Math.max(1, parseInt(req.query.page) || 1);
-    const limit = Math.max(1, parseInt(req.query.limit) || 10);
+    const limit = Math.min(10, Math.max(1, parseInt(req.query.limit) || 10));
     const skip = (page - 1) * limit;
 
     const where = {
@@ -165,7 +165,7 @@ export const addFavorite = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: 'Đã lưu địa điểm vào danh sách yêu thích',
+      message: 'Đã thêm vào danh sách yêu thích',
       data: { isFavorite: true },
     });
   } catch (error) {

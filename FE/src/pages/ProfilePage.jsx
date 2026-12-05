@@ -85,6 +85,8 @@ export default function ProfilePage() {
             so_dien_thoai: d.so_dien_thoai || '',
             ten_dang_nhap: d.ten_dang_nhap || '',
             email: d.email || '',
+            ngay_sinh: d.ngay_sinh || '',
+            gioi_tinh: d.gioi_tinh || '',
             vai_tro: d.vai_tro || 'khach_hang',
             anh_dai_dien: d.anh_dai_dien || '',
             created_at: d.created_at || '',
@@ -101,6 +103,8 @@ export default function ProfilePage() {
             so_dien_thoai: user.so_dien_thoai || '',
             ten_dang_nhap: user.ten_dang_nhap || '',
             email: user.email || '',
+            ngay_sinh: user.ngay_sinh || '',
+            gioi_tinh: user.gioi_tinh || '',
             vai_tro: user.vai_tro || 'khach_hang',
             anh_dai_dien: user.anh_dai_dien || '',
             created_at: user.created_at || '',
@@ -134,12 +138,16 @@ export default function ProfilePage() {
       const res = await authService.updateProfile({
         ho_ten: profileForm.ho_ten.trim(),
         so_dien_thoai: profileForm.so_dien_thoai.trim(),
+        ngay_sinh: profileForm.ngay_sinh || null,
+        gioi_tinh: profileForm.gioi_tinh || null,
       });
       if (res.success) {
         showToast('success', 'Cập nhật thông tin hồ sơ thành công!');
         updateUser({
           ho_ten: profileForm.ho_ten.trim(),
           so_dien_thoai: profileForm.so_dien_thoai.trim(),
+          ngay_sinh: profileForm.ngay_sinh || null,
+          gioi_tinh: profileForm.gioi_tinh || null,
         });
       }
     } catch (err) {
@@ -509,6 +517,41 @@ export default function ProfilePage() {
                       {profileForm.so_dien_thoai && !/^0\d{9}$/.test(profileForm.so_dien_thoai) && (
                         <p className="mt-1 text-xs text-amber-600">SĐT phải có 10 chữ số và bắt đầu bằng số 0</p>
                       )}
+                    </div>
+                  </div>
+
+                  {/* Row 3: Ngày sinh (Editable) & Giới tính (Editable) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-ink mb-1.5">
+                        Ngày sinh
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="date"
+                          value={profileForm.ngay_sinh}
+                          onChange={(e) => setProfileForm({ ...profileForm, ngay_sinh: e.target.value })}
+                          className="w-full px-4 py-3 bg-white border border-slate-200 focus:border-brand rounded-xl text-sm text-ink focus:outline-none transition"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-ink mb-1.5">
+                        Giới tính
+                      </label>
+                      <div className="relative">
+                        <select
+                          value={profileForm.gioi_tinh}
+                          onChange={(e) => setProfileForm({ ...profileForm, gioi_tinh: e.target.value })}
+                          className="w-full px-4 py-3 bg-white border border-slate-200 focus:border-brand rounded-xl text-sm text-ink focus:outline-none transition"
+                        >
+                          <option value="">Chọn giới tính</option>
+                          <option value="Nam">Nam</option>
+                          <option value="Nữ">Nữ</option>
+                          <option value="Khác">Khác</option>
+                        </select>
+                      </div>
                     </div>
                   </div>
 

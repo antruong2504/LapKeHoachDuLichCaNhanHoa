@@ -224,7 +224,7 @@ export default function FavoritesPage() {
               <h3 className="text-xl sm:text-2xl font-bold text-ink">
                 {searchTerm || selectedCategory !== 'all'
                   ? 'Chưa có địa điểm yêu thích nào trong danh mục này'
-                  : 'Chưa có địa điểm yêu thích nào'}
+                  : 'Bạn chưa có địa điểm yêu thích nào'}
               </h3>
               <p className="text-xs sm:text-sm text-ink-muted max-w-md mx-auto leading-relaxed">
                 {searchTerm || selectedCategory !== 'all'

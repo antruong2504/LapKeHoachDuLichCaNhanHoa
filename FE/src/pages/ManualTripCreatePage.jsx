@@ -551,10 +551,6 @@ export default function ManualTripCreatePage() {
 
   // Thêm 1 ngày mới thủ công
   const handleAddDay = () => {
-    if (days.length >= 14) {
-      toast.error('Tối đa 14 ngày cho một chuyến đi.');
-      return;
-    }
     const nextIndex = days.length + 1;
     let nextDateStr = '';
     if (tripInfo.ngay_bat_dau) {

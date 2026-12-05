@@ -1,5 +1,7 @@
 import prisma from '../config/db.js';
 import { createAndEmitNotification } from './notificationController.js';
+import { normalizeViText } from '../utils/vietnameseSearch.js';
+import { parsePositiveBigInt } from '../utils/parseId.js';
 
 const formatAdminUser = (u) => ({
   id: u.id.toString(),
@@ -27,42 +29,61 @@ const formatAdminUser = (u) => ({
 export const getAdminUsers = async (req, res) => {
   try {
     const { search, trang_thai, vai_tro, page = 1, limit = 10 } = req.query;
-    const take = Math.max(1, Number(limit) || 10);
+    const take = Math.min(10, Math.max(1, Number(limit) || 10));
     const skip = (Math.max(1, Number(page) || 1) - 1) * take;
 
-    const whereClause = {
+    const baseWhere = {
+      vai_tro: 'khach_hang',
       ...(trang_thai && ['hoat_dong', 'bi_khoa'].includes(trang_thai) ? { trang_thai } : {}),
-      ...(vai_tro && ['khach_hang', 'admin'].includes(vai_tro) ? { vai_tro } : {}),
-      ...(search?.trim()
-        ? {
-            OR: [
-              { ho_ten: { contains: search.trim(), mode: 'insensitive' } },
-              { ten_dang_nhap: { contains: search.trim(), mode: 'insensitive' } },
-              { email: { contains: search.trim(), mode: 'insensitive' } },
-              { so_dien_thoai: { contains: search.trim() } },
-            ],
-          }
-        : {}),
+    };
+    const includeObj = {
+      _count: {
+        select: {
+          lich_trinhs: true,
+          cam_nangs: true,
+          danh_gias: true,
+        },
+      },
     };
 
-    const [total, users] = await Promise.all([
-      prisma.tai_khoans.count({ where: whereClause }),
-      prisma.tai_khoans.findMany({
-        where: whereClause,
+    let total = 0;
+    let users = [];
+
+    if (search?.trim()) {
+      const rawQuery = search.trim().toLowerCase();
+      const normQuery = normalizeViText(search.trim());
+      const candidates = await prisma.tai_khoans.findMany({
+        where: baseWhere,
         orderBy: { created_at: 'desc' },
-        skip,
-        take,
-        include: {
-          _count: {
-            select: {
-              lich_trinhs: true,
-              cam_nangs: true,
-              danh_gias: true,
-            },
-          },
-        },
-      }),
-    ]);
+        include: includeObj,
+      });
+
+      const matched = candidates.filter((u) => {
+        const normName = normalizeViText(u.ho_ten);
+        const normUser = normalizeViText(u.ten_dang_nhap);
+        const emailLower = (u.email || '').toLowerCase();
+        const phone = u.so_dien_thoai || '';
+        return (
+          (normQuery && (normName.includes(normQuery) || normUser.includes(normQuery))) ||
+          emailLower.includes(rawQuery) ||
+          phone.includes(rawQuery)
+        );
+      });
+
+      total = matched.length;
+      users = matched.slice(skip, skip + take);
+    } else {
+      [total, users] = await Promise.all([
+        prisma.tai_khoans.count({ where: baseWhere }),
+        prisma.tai_khoans.findMany({
+          where: baseWhere,
+          orderBy: { created_at: 'desc' },
+          skip,
+          take,
+          include: includeObj,
+        }),
+      ]);
+    }
 
     res.json({
       success: true,
@@ -84,7 +105,13 @@ export const getAdminUsers = async (req, res) => {
 // @route PATCH /api/admin/users/:id/status
 export const toggleUserStatus = async (req, res) => {
   try {
-    const targetUserId = BigInt(req.params.id);
+    const targetUserId = parsePositiveBigInt(req.params.id);
+    if (!targetUserId) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID tài khoản không hợp lệ',
+      });
+    }
     const currentAdminId = BigInt(req.user.id);
     const { trang_thai, ly_do_khoa, ly_do } = req.body || {};
     const reasonText = (ly_do_khoa ?? ly_do ?? '').trim();
@@ -119,6 +146,23 @@ export const toggleUserStatus = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: 'Không tìm thấy tài khoản người dùng',
+      });
+    }
+
+    if (targetUser.vai_tro === 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Không thể khóa hoặc thay đổi trạng thái tài khoản quản trị viên',
+      });
+    }
+
+    if (targetUser.trang_thai === trang_thai) {
+      return res.status(400).json({
+        success: false,
+        message:
+          trang_thai === 'bi_khoa'
+            ? 'Tài khoản này đã bị khóa trước đó'
+            : 'Tài khoản này đang ở trạng thái hoạt động',
       });
     }
 

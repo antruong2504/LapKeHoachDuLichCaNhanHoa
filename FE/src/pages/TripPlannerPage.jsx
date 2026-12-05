@@ -271,11 +271,6 @@ export default function TripPlannerPage() {
       return;
     }
 
-    if (totalDays > 14) {
-      setErrorMessage('Hệ thống hỗ trợ lịch trình tối đa 14 ngày. Vui lòng chọn khoảng thời gian ngắn hơn.');
-      return;
-    }
-
     if (!formData.ngan_sach_du_kien || formData.ngan_sach_du_kien < 100000) {
       setErrorMessage('Vui lòng nhập ngân sách dự kiến hợp lệ (tối thiểu 100,000 VNĐ)');
       return;

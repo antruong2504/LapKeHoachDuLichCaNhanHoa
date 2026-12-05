@@ -1,6 +1,6 @@
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import GuestLayout from './layouts/GuestLayout';
 import AdminLayout from './layouts/AdminLayout';
 import ToastContainer from './components/ToastContainer';
@@ -51,6 +51,17 @@ const PageLoader = () => (
   </div>
 );
 
+function RequireAuth({ children }) {
+  const { user, loading } = useAuth();
+  if (loading && localStorage.getItem('token')) {
+    return <PageLoader />;
+  }
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  return children;
+}
+
 function App() {
   return (
     <AuthProvider>
@@ -63,10 +74,10 @@ function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/my-trips" element={<MyTripsPage />} />
-            <Route path="/my-trips/:id" element={<TripDetailPage />} />
-            <Route path="/trips/:id" element={<TripDetailPage />} />
+            <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
+            <Route path="/my-trips" element={<RequireAuth><MyTripsPage /></RequireAuth>} />
+            <Route path="/my-trips/:id" element={<RequireAuth><TripDetailPage /></RequireAuth>} />
+            <Route path="/trips/:id" element={<RequireAuth><TripDetailPage /></RequireAuth>} />
 
             {/* Sprint 2: PB05 Trang Khám phá & Chi tiết địa điểm (UI_04, UI_05, UI_09, UI_10) */}
             <Route path="/destinations" element={<DestinationsPage />} />
@@ -76,18 +87,18 @@ function App() {
             {/* Sprint 2: PB07 Trang Dự báo thời tiết 7 ngày (UI_06, UI_11) */}
             <Route path="/weather" element={<WeatherPage />} />
             {/* Sprint 2: PB08 Tạo lịch trình du lịch bằng Gemini AI (UI_17, UI_18) */}
-            <Route path="/trips/ai-create" element={<TripPlannerPage />} />
-            <Route path="/trips/create" element={<TripPlannerPage />} />
+            <Route path="/trips/ai-create" element={<RequireAuth><TripPlannerPage /></RequireAuth>} />
+            <Route path="/trips/create" element={<RequireAuth><TripPlannerPage /></RequireAuth>} />
             {/* Sprint 2: PB20 Tạo lịch trình thủ công (UI_19) */}
-            <Route path="/trips/manual-create" element={<ManualTripCreatePage />} />
+            <Route path="/trips/manual-create" element={<RequireAuth><ManualTripCreatePage /></RequireAuth>} />
             {/* Sprint 3: PB11 Chia sẻ cẩm nang du lịch (UI_23) */}
             <Route path="/guides" element={<GuidesPage />} />
             {/* Sprint 3: PB12 Trò chuyện nhóm realtime Socket.io (UI_24) */}
-            <Route path="/chat" element={<ChatPage />} />
+            <Route path="/chat" element={<RequireAuth><ChatPage /></RequireAuth>} />
             {/* Sprint 2: PB04 Trang Danh sách yêu thích (UI_15) */}
-            <Route path="/favorites" element={<FavoritesPage />} />
+            <Route path="/favorites" element={<RequireAuth><FavoritesPage /></RequireAuth>} />
             {/* Sprint 3: PB13 Nhận thông báo realtime (UI_25) */}
-            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
           </Route>
 
           {/* Admin Layout (UI_26 - UI_39) */}

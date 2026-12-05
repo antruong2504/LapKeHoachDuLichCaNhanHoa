@@ -92,9 +92,9 @@ export default function RegisterPage() {
         xac_nhan_mat_khau: form.xac_nhan_mat_khau,
       });
 
-      setSuccessMsg('Đăng ký tài khoản thành công! Đang chuyển về trang chủ...');
+      setSuccessMsg('Đăng ký tài khoản thành công! Đang chuyển sang trang đăng nhập...');
       setTimeout(() => {
-        navigate('/');
+        navigate('/login');
       }, 1000);
     } catch (err) {
       let serverMsg = err.response?.data?.message || err.message || 'Đăng ký tài khoản thất bại';

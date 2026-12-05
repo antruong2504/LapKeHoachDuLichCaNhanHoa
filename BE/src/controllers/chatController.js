@@ -3,6 +3,7 @@ import path from 'path';
 import prisma from '../config/db.js';
 import { uploadImageToSupabase } from '../config/supabase.js';
 import { createAndEmitNotification } from './notificationController.js';
+import { parsePositiveBigInt } from '../utils/parseId.js';
 
 // Helper kiểm tra quyền thành viên đã tham gia trong nhóm chat
 const checkGroupMembership = async (groupId, userId) => {
@@ -499,24 +500,25 @@ export const joinGroupByLink = async (req, res) => {
       },
     });
 
-    const alreadyJoined = existing?.trang_thai === 'da_tham_gia';
+    if (!existing) {
+      return res.status(403).json({
+        success: false,
+        message: 'Bạn chưa được mời vào nhóm trò chuyện này',
+        data: null,
+      });
+    }
+
+    const alreadyJoined = existing.trang_thai === 'da_tham_gia';
 
     if (!alreadyJoined) {
-      await prisma.thanh_vien_nhoms.upsert({
+      await prisma.thanh_vien_nhoms.update({
         where: {
           nhom_id_tai_khoan_id: {
             nhom_id: groupId,
             tai_khoan_id: userId,
           },
         },
-        update: {
-          trang_thai: 'da_tham_gia',
-          ngay_tham_gia: new Date(),
-        },
-        create: {
-          nhom_id: groupId,
-          tai_khoan_id: userId,
-          vai_tro_nhom: 'thanh_vien',
+        data: {
           trang_thai: 'da_tham_gia',
           ngay_tham_gia: new Date(),
         },
@@ -538,7 +540,7 @@ export const joinGroupByLink = async (req, res) => {
         lich_trinh: {
           select: { id: true, ten_lich_trinh: true, ngay_bat_dau: true, ngay_ket_thuc: true },
         },
-        thanh_vien_nhoms: {
+        thanh_viens: {
           include: {
             tai_khoan: { select: { id: true, ten_dang_nhap: true, ho_ten: true, anh_dai_dien: true } },
           },
@@ -618,14 +620,27 @@ export const setGroupItinerary = async (req, res) => {
     }
 
     let targetTripId = null;
-    if (lich_trinh_id) {
+    if (lich_trinh_id !== undefined && lich_trinh_id !== null && lich_trinh_id !== '') {
+      const parsedTripId = parsePositiveBigInt(lich_trinh_id);
+      if (!parsedTripId) {
+        return res.status(400).json({
+          success: false,
+          message: 'Mã lịch trình không hợp lệ',
+        });
+      }
       const trip = await prisma.lich_trinhs.findUnique({
-        where: { id: BigInt(lich_trinh_id) },
+        where: { id: parsedTripId },
       });
       if (!trip) {
         return res.status(404).json({
           success: false,
           message: 'Không tìm thấy lịch trình được chọn',
+        });
+      }
+      if (trip.tai_khoan_id !== BigInt(req.user.id)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Bạn chỉ có thể gắn lịch trình thuộc sở hữu của mình vào nhóm',
         });
       }
       targetTripId = trip.id;

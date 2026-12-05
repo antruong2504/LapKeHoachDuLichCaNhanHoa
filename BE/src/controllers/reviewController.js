@@ -3,6 +3,7 @@ import path from 'path';
 import prisma from '../config/db.js';
 import { uploadImageToSupabase } from '../config/supabase.js';
 import { createAndEmitNotification } from './notificationController.js';
+import { normalizeViText } from '../utils/vietnameseSearch.js';
 
 // Helper tính lại và cập nhật điểm đánh giá trung bình vào bảng dia_diems
 export const recalculateDestinationRating = async (diaDiemId) => {
@@ -347,39 +348,53 @@ export const deleteReview = async (req, res) => {
 export const getAdminReviews = async (req, res) => {
   try {
     const { so_sao, search, page = 1, limit = 10 } = req.query;
-    const take = Math.max(1, Number(limit) || 10);
+    const take = Math.min(10, Math.max(1, Number(limit) || 10));
     const skip = (Math.max(1, Number(page) || 1) - 1) * take;
 
-    const whereClause = {
+    const baseWhere = {
       ...(so_sao && Number(so_sao) >= 1 && Number(so_sao) <= 5 ? { so_sao: Number(so_sao) } : {}),
-      ...(search?.trim()
-        ? {
-            OR: [
-              { noi_dung: { contains: search.trim(), mode: 'insensitive' } },
-              { tai_khoan: { ho_ten: { contains: search.trim(), mode: 'insensitive' } } },
-              { dia_diem: { ten_dia_diem: { contains: search.trim(), mode: 'insensitive' } } },
-            ],
-          }
-        : {}),
+    };
+    const includeObj = {
+      tai_khoan: {
+        select: { id: true, ho_ten: true, email: true, anh_dai_dien: true },
+      },
+      dia_diem: {
+        select: { id: true, ten_dia_diem: true, anh_dai_dien: true, diem_danh_gia_tb: true },
+      },
     };
 
-    const [total, reviews] = await Promise.all([
-      prisma.danh_gias.count({ where: whereClause }),
-      prisma.danh_gias.findMany({
-        where: whereClause,
+    let total = 0;
+    let reviews = [];
+
+    if (search?.trim()) {
+      const normQuery = normalizeViText(search.trim());
+      const candidates = await prisma.danh_gias.findMany({
+        where: baseWhere,
         orderBy: { created_at: 'desc' },
-        skip,
-        take,
-        include: {
-          tai_khoan: {
-            select: { id: true, ho_ten: true, email: true, anh_dai_dien: true },
-          },
-          dia_diem: {
-            select: { id: true, ten_dia_diem: true, anh_dai_dien: true, diem_danh_gia_tb: true },
-          },
-        },
-      }),
-    ]);
+        include: includeObj,
+      });
+
+      const matched = candidates.filter(
+        (r) =>
+          normalizeViText(r.noi_dung).includes(normQuery) ||
+          normalizeViText(r.tai_khoan?.ho_ten).includes(normQuery) ||
+          normalizeViText(r.dia_diem?.ten_dia_diem).includes(normQuery)
+      );
+
+      total = matched.length;
+      reviews = matched.slice(skip, skip + take);
+    } else {
+      [total, reviews] = await Promise.all([
+        prisma.danh_gias.count({ where: baseWhere }),
+        prisma.danh_gias.findMany({
+          where: baseWhere,
+          orderBy: { created_at: 'desc' },
+          skip,
+          take,
+          include: includeObj,
+        }),
+      ]);
+    }
 
     res.json({
       success: true,

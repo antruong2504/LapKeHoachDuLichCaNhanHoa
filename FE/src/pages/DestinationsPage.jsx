@@ -20,6 +20,7 @@ import destinationService from '../services/destinationService';
 import categoryService from '../services/categoryService';
 import favoriteService from '../services/favoriteService';
 import { useAuth } from '../context/AuthContext';
+import toast from '../utils/toast';
 
 export default function DestinationsPage() {
   const { user } = useAuth();
@@ -45,6 +46,7 @@ export default function DestinationsPage() {
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [showMobileFilter, setShowMobileFilter] = useState(false);
+  const [searchError, setSearchError] = useState('');
 
   // Load provinces and categories on mount
   useEffect(() => {
@@ -89,6 +91,11 @@ export default function DestinationsPage() {
       if (minRating) params.min_rating = minRating;
       if (sortBy) params.sort = sortBy;
 
+      // PB05 tiêu chí 1: Mặc định khi chưa tìm kiếm/lọc thì chỉ hiển thị địa điểm nổi bật
+      if (!keyword.trim() && !selectedProvince && selectedCategories.length === 0 && !minRating && !sortBy) {
+        params.noi_bat = 'true';
+      }
+
       const res = await destinationService.getDestinations(params);
       if (reqId !== latestRequestIdRef.current) return;
       if (res.success) {
@@ -130,6 +137,12 @@ export default function DestinationsPage() {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    if (!keyword.trim()) {
+      setSearchError('Vui lòng nhập từ khóa tìm kiếm');
+      toast.error('Vui lòng nhập từ khóa tìm kiếm');
+      return;
+    }
+    setSearchError('');
     setCurrentPage(1);
     updateURLParams({
       search: keyword.trim(),
@@ -188,6 +201,7 @@ export default function DestinationsPage() {
   const handleToggleFavInline = async (e, destId) => {
     e.stopPropagation();
     if (!user) {
+      toast.info('Vui lòng đăng nhập để thêm địa điểm yêu thích');
       navigate('/login');
       return;
     }
@@ -281,11 +295,15 @@ export default function DestinationsPage() {
                     onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
                     onChange={(e) => {
                       setKeyword(e.target.value);
+                      if (searchError) setSearchError('');
                       setCurrentPage(1);
                       setShowSuggestions(true);
                     }}
                     className="w-full pr-6 bg-transparent text-ink text-sm sm:text-base font-semibold focus:outline-none placeholder:text-slate-400 placeholder:font-normal mt-0.5"
                   />
+                  {searchError && (
+                    <p className="text-[11px] font-medium text-red-600 mt-0.5">{searchError}</p>
+                  )}
                 </div>
                 {keyword && (
                   <button

@@ -323,43 +323,58 @@ Yêu cầu: Tạo đủ ${totalDays} ngày trong mảng "cac_ngay", phân bổ �
 
   const parsed = JSON.parse(rawText);
 
-  // Chuẩn hóa & bảo toàn địa điểm hợp lệ (tránh hallucination ID)
+  if (!Array.isArray(parsed?.cac_ngay) || parsed.cac_ngay.length !== totalDays) {
+    throw new Error(
+      `Kết quả AI không đủ số ngày theo yêu cầu (yêu cầu ${totalDays} ngày, nhận được ${
+        Array.isArray(parsed?.cac_ngay) ? parsed.cac_ngay.length : 0
+      } ngày)`
+    );
+  }
+
+  // Chuẩn hóa & kiểm tra tính hợp lệ của địa điểm (không chấp nhận địa điểm bịa/không tồn tại)
   const placeMap = new Map(validDestinations.map((d) => [d.id.toString(), d]));
-  let fallbackIdx = 0;
+  const allowOpenStop = !hasDbPlaces || provincesWithoutDb.length > 0;
 
-  const normalizedDays = (Array.isArray(parsed.cac_ngay) ? parsed.cac_ngay : []).map(
-    (day, dayIdx) => {
-      const normalizedChangs = (Array.isArray(day.cac_chang) ? day.cac_chang : []).map(
-        (chang, changIdx) => {
-          const matched = placeMap.get(chang.dia_diem_id?.toString());
-          const allowOpenStop = !hasDbPlaces || provincesWithoutDb.length > 0;
-          const safePlace = matched
-            ? matched
-            : allowOpenStop
-            ? null
-            : validDestinations[fallbackIdx++ % Math.max(1, validDestinations.length)];
-          return {
-            ...chang,
-            thu_tu: Number(chang.thu_tu || changIdx + 1),
-            buoi: ['sang', 'chieu', 'toi'].includes(chang.buoi) ? chang.buoi : 'sang',
-            dia_diem_id: safePlace ? safePlace.id.toString() : null,
-            ten_dia_diem: safePlace ? safePlace.ten_dia_diem : chang.ten_dia_diem,
-            dia_chi: safePlace?.dia_chi || chang.dia_chi || '',
-            phuong_tien_di_chuyen: chang.phuong_tien_di_chuyen || '',
-            hoat_dong: String(chang.hoat_dong || '').replace(/\\n/g, '\n'),
-            luu_y: chang.luu_y || '',
-            chi_phi_uoc_tinh: Number(chang.chi_phi_uoc_tinh || 0),
-          };
-        }
-      );
-
-      return {
-        ...day,
-        thu_tu_ngay: Number(day.thu_tu_ngay || dayIdx + 1),
-        cac_chang: normalizedChangs,
-      };
+  const normalizedDays = parsed.cac_ngay.map((day, dayIdx) => {
+    if (!Array.isArray(day?.cac_chang) || day.cac_chang.length === 0) {
+      throw new Error(`Kết quả AI thiếu danh sách chặng tham quan ở ngày thứ ${dayIdx + 1}`);
     }
-  );
+
+    const normalizedChangs = day.cac_chang.map((chang, changIdx) => {
+      const rawId =
+        chang?.dia_diem_id !== undefined && chang?.dia_diem_id !== null
+          ? String(chang.dia_diem_id).trim()
+          : '';
+      const matched = rawId ? placeMap.get(rawId) : null;
+
+      if (rawId && !matched) {
+        throw new Error(`Kết quả AI chứa địa điểm không tồn tại trong hệ thống (dia_diem_id=${rawId})`);
+      }
+      if (!allowOpenStop && !matched) {
+        throw new Error(`Kết quả AI thiếu dia_diem_id hợp lệ ở ngày ${dayIdx + 1}, chặng ${changIdx + 1}`);
+      }
+
+      const safePlace = matched || null;
+      return {
+        ...chang,
+        thu_tu: Number(chang.thu_tu || changIdx + 1),
+        buoi: ['sang', 'chieu', 'toi'].includes(chang.buoi) ? chang.buoi : 'sang',
+        dia_diem_id: safePlace ? safePlace.id.toString() : null,
+        ten_dia_diem: safePlace ? safePlace.ten_dia_diem : chang.ten_dia_diem,
+        dia_chi: safePlace?.dia_chi || chang.dia_chi || '',
+        phuong_tien_di_chuyen: chang.phuong_tien_di_chuyen || '',
+        hoat_dong: String(chang.hoat_dong || '').replace(/\\n/g, '\n'),
+        luu_y: chang.luu_y || '',
+        chi_phi_uoc_tinh: Number(chang.chi_phi_uoc_tinh || 0),
+      };
+    });
+
+    return {
+      ...day,
+      thu_tu_ngay: Number(day.thu_tu_ngay || dayIdx + 1),
+      cac_chang: normalizedChangs,
+    };
+  });
 
   // Tính toán kiểm tra lại ngân sách
   const computedCost = normalizedDays.reduce(

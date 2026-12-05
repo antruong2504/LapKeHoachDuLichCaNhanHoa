@@ -1,4 +1,5 @@
 import express from 'express';
+import path from 'path';
 import multer from 'multer';
 import {
   getProfile,
@@ -10,7 +11,8 @@ import { authenticate } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
-const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png'];
+const ALLOWED_EXT_REGEX = /^\.(jpe?g|png)$/i;
 
 // Cấu hình Multer lưu bộ nhớ tạm (Buffer) để upload lên Supabase hoặc ghi đĩa
 const storage = multer.memoryStorage();
@@ -18,10 +20,12 @@ const upload = multer({
   storage,
   limits: { fileSize: 5 * 1024 * 1024 }, // Tối đa 5MB theo chuẩn PB03
   fileFilter: (req, file, cb) => {
-    if (ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+    const ext = path.extname(file.originalname || '');
+    const isValidExt = !ext || ALLOWED_EXT_REGEX.test(ext);
+    if (ALLOWED_MIME_TYPES.includes(file.mimetype) && isValidExt) {
       cb(null, true);
     } else {
-      cb(new Error('Chỉ chấp nhận file định dạng hình ảnh (JPG, JPEG, PNG, WEBP)'));
+      cb(new Error('Chỉ chấp nhận file định dạng hình ảnh (JPG, JPEG, PNG)'));
     }
   },
 });

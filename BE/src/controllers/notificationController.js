@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import { emitNotification } from '../sockets/socketHandler.js';
+import { invalidateCache } from '../utils/memoryCache.js';
 
 const formatNotification = (n) => ({
   id: n.id.toString(),
@@ -36,6 +37,7 @@ export const createAndEmitNotification = async (
   });
 
   const formatted = formatNotification(created);
+  invalidateCache(`notifications:${tai_khoan_id.toString()}:`);
   emitNotification(io, tai_khoan_id.toString(), formatted);
   return formatted;
 };

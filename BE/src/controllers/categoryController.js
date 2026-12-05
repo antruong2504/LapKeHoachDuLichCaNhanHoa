@@ -1,5 +1,6 @@
 import prisma from '../config/db.js';
 import { getOrSetCache, invalidateCache } from '../utils/memoryCache.js';
+import { parsePositiveBigInt } from '../utils/parseId.js';
 
 const CATEGORY_CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -127,14 +128,27 @@ export const createGroup = async (req, res) => {
 export const updateGroup = async (req, res) => {
   try {
     const groupId = BigInt(req.params.id);
-    let { ten_nhom, mo_ta } = req.body;
-    ten_nhom = ten_nhom ? ten_nhom.trim() : '';
-    mo_ta = mo_ta ? mo_ta.trim() : null;
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    let { ten_nhom, mo_ta } = body;
 
-    if (!ten_nhom) {
+    if (typeof ten_nhom !== 'string' || !ten_nhom.trim()) {
       return res.status(400).json({
         success: false,
         message: 'Tên nhóm danh mục không được để trống',
+        data: null,
+      });
+    }
+    ten_nhom = ten_nhom.trim();
+    mo_ta = typeof mo_ta === 'string' && mo_ta.trim() ? mo_ta.trim() : null;
+
+    const existingGroup = await prisma.nhom_danh_mucs.findUnique({
+      where: { id: groupId },
+    });
+    if (!existingGroup) {
+      return res.status(404).json({
+        success: false,
+        message: 'Không tìm thấy nhóm danh mục',
+        data: null,
       });
     }
 
@@ -181,31 +195,21 @@ export const deleteGroup = async (req, res) => {
   try {
     const groupId = BigInt(req.params.id);
 
-    // Kiểm tra xem có danh mục con nào đang có địa điểm hoạt động liên kết không
-    const childCategories = await prisma.danh_mucs.findMany({
-      where: { nhom_danh_muc_id: groupId },
-      include: {
-        _count: {
-          select: {
-            dia_diem_danh_mucs: {
-              where: { dia_diem: { trang_thai: { not: 'da_xoa' } } },
-            },
-          },
-        },
-      },
+    const existingGroup = await prisma.nhom_danh_mucs.findUnique({
+      where: { id: groupId },
     });
-
-    const totalUsed = childCategories.reduce(
-      (sum, c) => sum + c._count.dia_diem_danh_mucs,
-      0
-    );
-
-    if (totalUsed > 0) {
-      return res.status(400).json({
+    if (!existingGroup) {
+      return res.status(404).json({
         success: false,
-        message: `Không thể xóa nhóm này vì đang có ${totalUsed} địa điểm du lịch liên kết trong các danh mục con`,
+        message: 'Không tìm thấy nhóm danh mục',
+        data: null,
       });
     }
+
+    const childCategories = await prisma.danh_mucs.findMany({
+      where: { nhom_danh_muc_id: groupId },
+      select: { id: true },
+    });
 
     const childIds = childCategories.map((c) => c.id);
     await prisma.$transaction(async (tx) => {
@@ -226,6 +230,7 @@ export const deleteGroup = async (req, res) => {
     res.json({
       success: true,
       message: 'Xóa nhóm danh mục thành công',
+      data: null,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -318,15 +323,46 @@ export const createCategory = async (req, res) => {
 export const updateCategory = async (req, res) => {
   try {
     const categoryId = BigInt(req.params.id);
-    let { nhom_danh_muc_id, ten_danh_muc, mo_ta } = req.body;
-    ten_danh_muc = ten_danh_muc ? ten_danh_muc.trim() : '';
-    mo_ta = mo_ta ? mo_ta.trim() : null;
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    let { nhom_danh_muc_id, ten_danh_muc, mo_ta } = body;
 
-    if (!ten_danh_muc) {
+    if (typeof ten_danh_muc !== 'string' || !ten_danh_muc.trim()) {
       return res.status(400).json({
         success: false,
         message: 'Tên danh mục con không được để trống',
+        data: null,
       });
+    }
+    ten_danh_muc = ten_danh_muc.trim();
+    mo_ta = typeof mo_ta === 'string' && mo_ta.trim() ? mo_ta.trim() : null;
+
+    const existingCategory = await prisma.danh_mucs.findUnique({
+      where: { id: categoryId },
+    });
+    if (!existingCategory) {
+      return res.status(404).json({
+        success: false,
+        message: 'Không tìm thấy danh mục con',
+        data: null,
+      });
+    }
+
+    if (nhom_danh_muc_id !== undefined && nhom_danh_muc_id !== null && nhom_danh_muc_id !== '') {
+      const parsedNhomId = parsePositiveBigInt(nhom_danh_muc_id);
+      if (!parsedNhomId) {
+        return res.status(400).json({
+          success: false,
+          message: 'Nhóm danh mục không hợp lệ',
+          data: null,
+        });
+      }
+      if (parsedNhomId !== existingCategory.nhom_danh_muc_id) {
+        return res.status(400).json({
+          success: false,
+          message: 'Không thể chuyển danh mục con sang nhóm danh mục khác',
+          data: null,
+        });
+      }
     }
 
     // Kiểm tra trùng tên với danh mục khác
@@ -343,17 +379,13 @@ export const updateCategory = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: `Tên danh mục "${ten_danh_muc}" đã trùng với danh mục khác`,
+        data: null,
       });
-    }
-
-    const updateData = { ten_danh_muc, mo_ta };
-    if (nhom_danh_muc_id) {
-      updateData.nhom_danh_muc_id = BigInt(nhom_danh_muc_id);
     }
 
     const updated = await prisma.danh_mucs.update({
       where: { id: categoryId },
-      data: updateData,
+      data: { ten_danh_muc, mo_ta },
     });
     invalidateCache('categories:');
 
@@ -378,21 +410,18 @@ export const deleteCategory = async (req, res) => {
   try {
     const categoryId = BigInt(req.params.id);
 
-    // Kiểm tra ràng buộc có địa điểm hoạt động nào đang dùng không (bỏ qua địa điểm đã xóa mềm)
-    const count = await prisma.dia_diem_danh_mucs.count({
-      where: {
-        danh_muc_id: categoryId,
-        dia_diem: { trang_thai: { not: 'da_xoa' } },
-      },
+    const existingCategory = await prisma.danh_mucs.findUnique({
+      where: { id: categoryId },
     });
-
-    if (count > 0) {
-      return res.status(400).json({
+    if (!existingCategory) {
+      return res.status(404).json({
         success: false,
-        message: `Không thể xóa danh mục đang có ${count} địa điểm du lịch sử dụng`,
+        message: 'Không tìm thấy danh mục con',
+        data: null,
       });
     }
 
+    // Gỡ liên kết danh mục khỏi các địa điểm (giữ nguyên địa điểm) rồi xóa danh mục con
     await prisma.$transaction([
       prisma.dia_diem_danh_mucs.deleteMany({ where: { danh_muc_id: categoryId } }),
       prisma.danh_mucs.delete({ where: { id: categoryId } }),
@@ -402,6 +431,7 @@ export const deleteCategory = async (req, res) => {
     res.json({
       success: true,
       message: 'Xóa danh mục con thành công',
+      data: null,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

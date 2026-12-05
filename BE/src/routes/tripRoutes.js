@@ -15,7 +15,7 @@ import {
   getFeaturedTrips,
 } from '../controllers/tripController.js';
 import { authenticate } from '../middleware/authMiddleware.js';
-import { cacheResponse, cacheUserResponse, invalidateUserOnMutation } from '../utils/memoryCache.js';
+import { cacheResponse, invalidateUserOnMutation } from '../utils/memoryCache.js';
 
 const router = express.Router();
 const clearTripCache = invalidateUserOnMutation(['trips:']);
@@ -31,12 +31,12 @@ router.post('/manual', clearTripCache, createManualTrip);
 
 // PB09: Lấy danh sách lịch trình của tôi (UI_20) & Tạo lịch trình
 router.route('/')
-  .get(cacheUserResponse('trips:', 45_000), getTrips)
+  .get(getTrips)
   .post(clearTripCache, createManualTrip);
 
 // PB09: Xem chi tiết (UI_21), Cập nhật (Optimistic Locking) và Xóa (UI_22)
 router.route('/:id')
-  .get(cacheUserResponse('trips:', 45_000), getTripById)
+  .get(getTripById)
   .put(clearTripCache, updateTrip)
   .delete(clearTripCache, deleteTrip);
 

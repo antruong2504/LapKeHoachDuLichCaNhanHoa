@@ -2,7 +2,13 @@ import jwt from 'jsonwebtoken';
 import prisma from '../config/db.js';
 import { getOrSetCache } from '../utils/memoryCache.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'tripmate_super_secret_jwt_key_2026_dtu_group1';
+const getJwtSecret = () => {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret) {
+    throw new Error('Thiếu cấu hình biến môi trường JWT_SECRET');
+  }
+  return secret;
+};
 const AUTH_USER_CACHE_TTL_MS = 30_000;
 
 /**
@@ -21,7 +27,7 @@ export const authenticate = async (req, res, next) => {
     }
 
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, getJwtSecret());
 
     // Kiểm tra tài khoản trong database (cache RAM 30s để tránh +1.1s Cloud DB mỗi request)
     const user = await getOrSetCache(
@@ -71,6 +77,45 @@ export const authenticate = async (req, res, next) => {
       errors: error.message,
     });
   }
+};
+
+/**
+ * Middleware xác thực tùy chọn (gắn req.user nếu có Bearer token hợp lệ, không chặn khách vãng lai)
+ */
+export const optionalAuthenticate = async (req, res, next) => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return next();
+    }
+    const token = authHeader.split(' ')[1];
+    const decoded = jwt.verify(token, getJwtSecret());
+    const user = await getOrSetCache(
+      `auth:user:${decoded.id}`,
+      AUTH_USER_CACHE_TTL_MS,
+      () =>
+        prisma.tai_khoans.findUnique({
+          where: { id: BigInt(decoded.id) },
+          select: {
+            id: true,
+            ten_dang_nhap: true,
+            ho_ten: true,
+            email: true,
+            so_dien_thoai: true,
+            vai_tro: true,
+            trang_thai: true,
+            anh_dai_dien: true,
+            ly_do_khoa: true,
+          },
+        })
+    );
+    if (user && user.trang_thai !== 'bi_khoa') {
+      req.user = user;
+    }
+  } catch {
+    // Bỏ qua token lỗi cho route công khai
+  }
+  return next();
 };
 
 /**

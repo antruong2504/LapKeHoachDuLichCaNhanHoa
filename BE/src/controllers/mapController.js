@@ -5,11 +5,18 @@ import {
 } from '../services/mapService.js';
 import prisma from '../config/db.js';
 
+const parseCoord = (val, min, max) => {
+  if (val === undefined || val === null || val === '' || typeof val === 'boolean') return null;
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < min || num > max) return null;
+  return num;
+};
+
 // @desc  Tối ưu hóa thứ tự tham quan các địa điểm (TSP Nearest Neighbor - tối đa 10 điểm)
 // @route POST /api/maps/optimize-route (PB06, UI_07, UI_12)
 export const optimizeRoute = async (req, res) => {
   try {
-    const { diem_xuat_phat, danh_sach_dia_diem, quay_ve_diem_xuat_phat = false } = req.body;
+    const { diem_xuat_phat, danh_sach_dia_diem, quay_ve_diem_xuat_phat = false } = req.body || {};
 
     if (!danh_sach_dia_diem || !Array.isArray(danh_sach_dia_diem) || danh_sach_dia_diem.length === 0) {
       return res.status(400).json({
@@ -25,35 +32,65 @@ export const optimizeRoute = async (req, res) => {
       });
     }
 
-    // Điểm xuất phát mặc định nếu không truyền
-    const start = diem_xuat_phat && diem_xuat_phat.vi_do && diem_xuat_phat.kinh_do
-      ? {
-          id: 'start_point',
-          ten_dia_diem: diem_xuat_phat.ten || 'Điểm xuất phát',
-          vi_do: Number(diem_xuat_phat.vi_do),
-          kinh_do: Number(diem_xuat_phat.kinh_do),
-          dia_chi: diem_xuat_phat.dia_chi || '',
-          is_start: true,
-        }
-      : {
-          id: 'start_point',
-          ten_dia_diem: danh_sach_dia_diem[0].ten_dia_diem || danh_sach_dia_diem[0].ten || 'Điểm xuất phát',
-          vi_do: Number(danh_sach_dia_diem[0].vi_do),
-          kinh_do: Number(danh_sach_dia_diem[0].kinh_do),
-          dia_chi: danh_sach_dia_diem[0].dia_chi || '',
-          is_start: true,
-        };
+    // Kiểm tra tọa độ từng địa điểm
+    const normalizedPlaces = [];
+    for (let idx = 0; idx < danh_sach_dia_diem.length; idx++) {
+      const item = danh_sach_dia_diem[idx] || {};
+      const lat = parseCoord(item.vi_do, -90, 90);
+      const lng = parseCoord(item.kinh_do, -180, 180);
+      if (lat === null || lng === null) {
+        return res.status(400).json({
+          success: false,
+          message: `Tọa độ địa điểm thứ ${idx + 1} không hợp lệ (vĩ độ phải từ -90 đến 90, kinh độ từ -180 đến 180)`,
+          data: null,
+        });
+      }
+      normalizedPlaces.push({
+        id: (item.id || `place_${idx + 1}`).toString(),
+        ten_dia_diem: item.ten_dia_diem || item.ten || `Địa điểm ${idx + 1}`,
+        dia_chi: item.dia_chi || '',
+        vi_do: lat,
+        kinh_do: lng,
+        anh_dai_dien: item.anh_dai_dien || null,
+        gia_tham_quan: item.gia_tham_quan || 0,
+      });
+    }
 
-    // Chuẩn hóa danh sách địa điểm cần ghé
-    const normalizedPlaces = danh_sach_dia_diem.map((item, idx) => ({
-      id: (item.id || `place_${idx + 1}`).toString(),
-      ten_dia_diem: item.ten_dia_diem || item.ten || `Địa điểm ${idx + 1}`,
-      dia_chi: item.dia_chi || '',
-      vi_do: Number(item.vi_do),
-      kinh_do: Number(item.kinh_do),
-      anh_dai_dien: item.anh_dai_dien || null,
-      gia_tham_quan: item.gia_tham_quan || 0,
-    }));
+    // Kiểm tra và chuẩn hóa điểm xuất phát
+    let start;
+    const hasStartInput =
+      diem_xuat_phat &&
+      typeof diem_xuat_phat === 'object' &&
+      (diem_xuat_phat.vi_do !== undefined || diem_xuat_phat.kinh_do !== undefined);
+
+    if (hasStartInput) {
+      const startLat = parseCoord(diem_xuat_phat.vi_do, -90, 90);
+      const startLng = parseCoord(diem_xuat_phat.kinh_do, -180, 180);
+      if (startLat === null || startLng === null) {
+        return res.status(400).json({
+          success: false,
+          message: 'Tọa độ điểm xuất phát không hợp lệ (vĩ độ phải từ -90 đến 90, kinh độ từ -180 đến 180)',
+          data: null,
+        });
+      }
+      start = {
+        id: 'start_point',
+        ten_dia_diem: diem_xuat_phat.ten || 'Điểm xuất phát',
+        vi_do: startLat,
+        kinh_do: startLng,
+        dia_chi: diem_xuat_phat.dia_chi || '',
+        is_start: true,
+      };
+    } else {
+      start = {
+        id: 'start_point',
+        ten_dia_diem: normalizedPlaces[0].ten_dia_diem || 'Điểm xuất phát',
+        vi_do: normalizedPlaces[0].vi_do,
+        kinh_do: normalizedPlaces[0].kinh_do,
+        dia_chi: normalizedPlaces[0].dia_chi || '',
+        is_start: true,
+      };
+    }
 
     // Áp dụng thuật toán TSP Nearest Neighbor
     const optimizedPlaces = optimizeRouteOrder(start, normalizedPlaces, quay_ve_diem_xuat_phat);
@@ -87,7 +124,9 @@ export const optimizeRoute = async (req, res) => {
 
     res.json({
       success: true,
-      message: 'Tối ưu lộ trình du lịch thành công',
+      message: osrmResult.is_estimated
+        ? 'Đã tối ưu lộ trình (ước lượng do dịch vụ bản đồ OSRM tạm thời gián đoạn, vui lòng thử lại sau)'
+        : 'Tối ưu lộ trình du lịch thành công',
       data: {
         diem_xuat_phat: start,
         lo_trinh: fullRouteSequence,
@@ -95,6 +134,9 @@ export const optimizeRoute = async (req, res) => {
         tong_quang_duong_km: osrmResult.totalDistanceKm,
         tong_thoi_gian_phut: osrmResult.totalDurationMin,
         geometry: osrmResult.geometry, // GeoJSON coordinates cho Leaflet Polyline
+        is_estimated: Boolean(osrmResult.is_estimated),
+        canh_bao: osrmResult.canh_bao || null,
+        osrm_error: osrmResult.osrm_error || null,
       },
     });
   } catch (error) {
@@ -148,13 +190,18 @@ export const calculateRoute = async (req, res) => {
 
     res.json({
       success: true,
-      message: 'Tính toán lộ trình thành công',
+      message: osrmResult.is_estimated
+        ? 'Đã tính toán lộ trình (ước lượng do dịch vụ bản đồ OSRM tạm thời gián đoạn, vui lòng thử lại sau)'
+        : 'Tính toán lộ trình thành công',
       data: {
         lo_trinh: normalizedPlaces,
         cac_chang: legs,
         tong_quang_duong_km: osrmResult.totalDistanceKm,
         tong_thoi_gian_phut: osrmResult.totalDurationMin,
         geometry: osrmResult.geometry,
+        is_estimated: Boolean(osrmResult.is_estimated),
+        canh_bao: osrmResult.canh_bao || null,
+        osrm_error: osrmResult.osrm_error || null,
       },
     });
   } catch (error) {

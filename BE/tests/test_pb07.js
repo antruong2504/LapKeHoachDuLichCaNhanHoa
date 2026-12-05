@@ -77,11 +77,10 @@ async function testPB07() {
     console.log(
       `\n=== KẾT QUẢ: ${passCount}/4 KIỂM THỬ PB07 BACKEND HOÀN TOÀN ĐẠT CHUẨN 100% ===`,
     );
-    if (passCount === 4) process.exit(0);
-    else process.exit(1);
+    process.exitCode = passCount === 4 ? 0 : 1;
   } catch (err) {
     console.error("[FAIL] Lỗi kiểm thử PB07:", err.message);
-    process.exit(1);
+    process.exitCode = 1;
   }
 }
 

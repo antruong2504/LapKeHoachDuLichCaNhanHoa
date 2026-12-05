@@ -27,9 +27,27 @@ export const getDashboardStats = async (req, res) => {
 
     if (start_date) {
       startUtc = new Date(`${start_date}T00:00:00+07:00`);
+      if (isNaN(startUtc.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: 'Ngày bắt đầu (start_date) không hợp lệ',
+        });
+      }
     }
     if (end_date) {
       endUtc = new Date(`${end_date}T23:59:59.999+07:00`);
+      if (isNaN(endUtc.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: 'Ngày kết thúc (end_date) không hợp lệ',
+        });
+      }
+    }
+    if (startUtc && endUtc && startUtc > endUtc) {
+      return res.status(400).json({
+        success: false,
+        message: 'Khoảng thời gian không hợp lệ: ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc',
+      });
     }
 
     const createdAtFilter =

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { MapPin, Star, Heart, ChevronRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import favoriteService from '../services/favoriteService';
+import toast from '../utils/toast';
 
 export default function DestinationCard({ destination, onToggleFavorite, isFavorite = false, priority = false }) {
   const navigate = useNavigate();
@@ -19,6 +20,8 @@ export default function DestinationCard({ destination, onToggleFavorite, isFavor
     e.preventDefault();
     e.stopPropagation();
     if (!user) {
+      toast.info('Vui lòng đăng nhập để thêm địa điểm yêu thích');
+      toast.info('Vui lòng đăng nhập để thêm địa điểm yêu thích');
       navigate('/login');
       return;
     }

@@ -8,11 +8,11 @@ async function testPB13() {
   let passCount = 0;
 
   try {
-    // 1. Lấy tài khoản customer và phát hành token
+    // 1. Lấy tài khoản admin và phát hành token (PB13: /test chỉ mở cho admin)
     const user = await prisma.tai_khoans.findFirst({
-      where: { ten_dang_nhap: 'customer' },
+      where: { vai_tro: 'admin' },
     });
-    if (!user) throw new Error('Không tìm thấy tài khoản customer');
+    if (!user) throw new Error('Không tìm thấy tài khoản admin');
 
     const token = jwt.sign({ id: user.id.toString(), vai_tro: user.vai_tro }, JWT_SECRET, {
       expiresIn: '7d',
@@ -85,11 +85,12 @@ async function testPB13() {
     }
 
     console.log(`\n=== KẾT QUẢ: ${passCount}/4 KIỂM THỬ PB13 BACKEND HOÀN TOÀN ĐẠT CHUẨN 100% ===`);
-    if (passCount === 4) process.exit(0);
-    else process.exit(1);
+    process.exitCode = passCount === 4 ? 0 : 1;
   } catch (err) {
     console.error('[FAIL] Lỗi kiểm thử PB13:', err.message);
-    process.exit(1);
+    process.exitCode = 1;
+  } finally {
+    await prisma.$disconnect();
   }
 }
 

@@ -544,18 +544,29 @@ export default function AdminDestinationsPage() {
   const handleExportDestinations = async (format) => {
     let exportList = destinations;
     try {
-      const params = {
-        page: 1,
-        limit: 1000,
+      const baseParams = {
+        limit: 10,
         trang_thai: selectedStatus,
       };
-      if (search.trim()) params.search = search.trim();
-      if (selectedProvince) params.tinh_thanh_id = selectedProvince;
-      if (selectedCategory) params.danh_muc_id = selectedCategory;
+      if (search.trim()) baseParams.search = search.trim();
+      if (selectedProvince) baseParams.tinh_thanh_id = selectedProvince;
+      if (selectedCategory) baseParams.danh_muc_id = selectedCategory;
 
-      const res = await destinationService.getDestinations(params);
-      if (res?.success && Array.isArray(res.data)) {
-        exportList = res.data;
+      const firstRes = await destinationService.getDestinations({ ...baseParams, page: 1 });
+      if (firstRes?.success && Array.isArray(firstRes.data)) {
+        const collected = [...firstRes.data];
+        const totalPages = firstRes.pagination?.totalPages || 1;
+        if (totalPages > 1) {
+          const pagePromises = [];
+          for (let p = 2; p <= totalPages; p += 1) {
+            pagePromises.push(destinationService.getDestinations({ ...baseParams, page: p }));
+          }
+          const rest = await Promise.all(pagePromises);
+          rest.forEach((r) => {
+            if (r?.success && Array.isArray(r.data)) collected.push(...r.data);
+          });
+        }
+        exportList = collected;
       }
     } catch {
       // Fallback sang danh sách hiện tại nếu gọi lại thất bại

@@ -31,7 +31,8 @@ export const getOrSetCache = async (key, ttlMs, loader) => {
 export const cacheResponse = (prefix, ttlMs = 120_000) => (req, res, next) => {
   if (req.method !== 'GET') return next();
 
-  const key = `${prefix}${req.originalUrl}`;
+  const roleScope = req.user?.vai_tro === 'admin' ? 'admin:' : 'public:';
+  const key = `${prefix}${roleScope}${req.originalUrl}`;
   const cached = cacheStore.get(key);
 
   if (cached && cached.expiresAt > Date.now()) {

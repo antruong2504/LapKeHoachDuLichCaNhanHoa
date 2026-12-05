@@ -70,6 +70,8 @@ export default function MyTripsPage() {
       if (res.success) {
         setTrips((prev) => prev.filter((t) => t.id !== deletingTrip.id));
         setDeletingTrip(null);
+        toast.success('Xóa lịch trình thành công');
+        toast.success('Xóa lịch trình thành công');
       } else {
         throw new Error(res.message || 'Xóa lịch trình thất bại');
       }

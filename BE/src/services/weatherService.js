@@ -243,15 +243,10 @@ export const getWeatherForecast = async (lat, lon, cityName = 'Hà Nội') => {
     }
   }
 
-  // 3. Fallback cuối cùng khi mất kết nối mạng hoàn toàn (không cache để tự thử lại lần sau)
-  const fallbackDays = buildFallback7Days();
-  return {
-    tinh_thanh: cityName,
-    nguon: 'fallback',
-    hien_tai: {
-      ...fallbackDays[0],
-      mo_ta: 'Nắng nhẹ, gió mát',
-    },
-    du_bao_5_ngay: fallbackDays,
-  };
+  // 3. Không tự tạo dữ liệu giả khi mất kết nối hoàn toàn (PB07 tiêu chí 5, ràng buộc 2)
+  const err = new Error(
+    'Không thể kết nối dịch vụ dự báo thời tiết. Vui lòng kiểm tra kết nối mạng và thử lại.'
+  );
+  err.statusCode = 503;
+  throw err;
 };

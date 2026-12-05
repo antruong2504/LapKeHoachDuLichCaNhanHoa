@@ -3,6 +3,7 @@ import { generateItineraryWithGemini } from '../services/aiService.js';
 import { geocodeCityName, getWeatherForecast } from '../services/weatherService.js';
 import { fetchOsrmRoute } from '../services/mapService.js';
 import { createAndEmitNotification } from './notificationController.js';
+import { parsePositiveBigInt } from '../utils/parseId.js';
 
 const fetchWeatherContextForProvinces = async (provinces, validDestinations) => {
   const provinceCoordsMap = new Map();
@@ -452,36 +453,80 @@ export const generateItinerary = async (req, res) => {
       ? [...new Set(tinh_thanh_names.map((n) => String(n || '').trim()).filter(Boolean))]
       : [];
 
+    const hasHobbies = Array.isArray(so_thich)
+      ? so_thich.some((item) => String(item || '').trim().length > 0)
+      : typeof so_thich === 'string' && so_thich.trim().length > 0;
+
     // 1. Kiểm tra 6 thông tin bắt buộc
     if (
       (uniqueProvinceIds.length === 0 && customProvinceNames.length === 0) ||
       !ngay_bat_dau ||
       !ngay_ket_thuc ||
-      !ngan_sach_du_kien ||
-      !so_luong_nguoi
+      ngan_sach_du_kien === undefined ||
+      ngan_sach_du_kien === null ||
+      ngan_sach_du_kien === '' ||
+      so_luong_nguoi === undefined ||
+      so_luong_nguoi === null ||
+      so_luong_nguoi === '' ||
+      !hasHobbies
     ) {
       return res.status(400).json({
         success: false,
         message: 'Vui lòng cung cấp đủ 6 thông tin bắt buộc: Điểm đến, Ngày bắt đầu, Ngày kết thúc, Ngân sách, Số người và Sở thích.',
+        data: null,
+      });
+    }
+
+    const budgetNum = Number(ngan_sach_du_kien);
+    if (!Number.isFinite(budgetNum) || budgetNum <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Ngân sách dự kiến phải lớn hơn 0',
+        data: null,
+      });
+    }
+
+    const peopleNum = Number(so_luong_nguoi);
+    if (!Number.isInteger(peopleNum) || peopleNum <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Số lượng người phải là số nguyên dương lớn hơn 0',
+        data: null,
       });
     }
 
     const start = new Date(ngay_bat_dau);
     const end = new Date(ngay_ket_thuc);
-    if (isNaN(start.getTime()) || isNaN(end.getTime()) || end < start) {
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: 'Ngày bắt đầu hoặc ngày kết thúc không hợp lệ',
+        data: null,
+      });
+    }
+
+    const todayVn = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+    const startVn =
+      typeof ngay_bat_dau === 'string' && /^\d{4}-\d{2}-\d{2}/.test(ngay_bat_dau.trim())
+        ? ngay_bat_dau.trim().slice(0, 10)
+        : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(start);
+    if (startVn < todayVn) {
+      return res.status(400).json({
+        success: false,
+        message: 'Ngày bắt đầu không được ở trong quá khứ',
+        data: null,
+      });
+    }
+
+    if (end < start) {
       return res.status(400).json({
         success: false,
         message: 'Ngày kết thúc phải diễn ra sau hoặc trùng với ngày bắt đầu',
+        data: null,
       });
     }
 
     const diffDays = Math.ceil(Math.abs(end - start) / (1000 * 60 * 60 * 24)) + 1;
-    if (diffDays > 14) {
-      return res.status(400).json({
-        success: false,
-        message: 'Hệ thống hỗ trợ lập lịch trình tối đa 14 ngày cho một chuyến đi',
-      });
-    }
 
     // 2. Tra cứu các tỉnh thành được chọn (kèm tạo nhanh tỉnh mới nếu người dùng chọn tỉnh ngoài DB)
     const provinces = uniqueProvinceIds.length > 0
@@ -570,15 +615,13 @@ export const generateItinerary = async (req, res) => {
         weatherForecasts,
       });
     } catch (aiErr) {
-      console.warn('Gemini AI generation fallback:', aiErr.message);
-      aiResult = generateFallbackItinerary(
-        combinedProvinceName,
-        validDestinations,
-        diffDays,
-        ngan_sach_du_kien,
-        so_luong_nguoi,
-        so_thich
-      );
+      console.error('Gemini AI generation failed:', aiErr.message);
+      return res.status(503).json({
+        success: false,
+        message: 'Dịch vụ Gemini AI hiện không khả dụng hoặc gặp sự cố kết nối. Vui lòng thử lại sau.',
+        data: null,
+        errors: [{ field: 'ai_service', message: aiErr.message }],
+      });
     }
 
     // 4.5. Gắn tọa độ, ảnh đại diện & chuẩn hóa thời gian theo lộ trình di chuyển thực tế (OSRM)
@@ -631,8 +674,8 @@ export const generateItinerary = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('LỖI regenerateDay:', error);
-    res.status(500).json({ success: false, message: error.message });
+    console.error('LỖI saveDraftToItinerary:', error);
+    res.status(error.statusCode || 500).json({ success: false, message: error.message, data: null });
   }
 };
 // @route POST /api/ai/regenerate-day
@@ -827,8 +870,8 @@ export const regenerateDay = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('LỖI regenerateDay:', error);
-    res.status(500).json({ success: false, message: error.message });
+    console.error('LỖI saveDraftToItinerary:', error);
+    res.status(error.statusCode || 500).json({ success: false, message: error.message, data: null });
   }
 };
 
@@ -924,15 +967,13 @@ export const optimizeBudget = async (req, res) => {
         weatherForecasts,
       });
     } catch (aiErr) {
-      console.warn('Optimize budget Gemini fallback:', aiErr.message);
-      aiResult = generateFallbackItinerary(
-        inputData.ten_tinh_thanh,
-        validDestinations,
-        diffDays,
-        budget,
-        inputData.so_luong_nguoi,
-        inputData.so_thich
-      );
+      console.error('Optimize budget Gemini failed:', aiErr.message);
+      return res.status(503).json({
+        success: false,
+        message: 'Dịch vụ Gemini AI hiện không khả dụng hoặc gặp sự cố kết nối. Vui lòng thử lại sau.',
+        data: null,
+        errors: [{ field: 'ai_service', message: aiErr.message }],
+      });
     }
 
     await enrichItineraryWithRealTravelTimes(
@@ -1104,18 +1145,28 @@ export const updateDraftDayStops = async (req, res) => {
 export const saveDraftToItinerary = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { ban_nhap_id, ten_lich_trinh } = req.body;
+    const { ban_nhap_id, ten_lich_trinh } = req.body || {};
 
     if (!ban_nhap_id) {
       return res.status(400).json({
         success: false,
         message: 'Vui lòng cung cấp ban_nhap_id cần lưu',
+        data: null,
+      });
+    }
+
+    const parsedDraftId = parsePositiveBigInt(ban_nhap_id);
+    if (!parsedDraftId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mã bản nháp không hợp lệ',
+        data: null,
       });
     }
 
     const draft = await prisma.ban_nhap_ais.findFirst({
       where: {
-        id: BigInt(ban_nhap_id),
+        id: parsedDraftId,
         tai_khoan_id: BigInt(userId),
       },
     });
@@ -1124,6 +1175,17 @@ export const saveDraftToItinerary = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: 'Không tìm thấy bản nháp AI để lưu',
+        data: null,
+      });
+    }
+
+    if (draft.trang_thai === 'da_luu' || draft.lich_trinh_goc_id) {
+      return res.status(409).json({
+        success: false,
+        message: 'Bản nháp này đã được lưu thành lịch trình trước đó',
+        data: {
+          trip_id: draft.lich_trinh_goc_id ? draft.lich_trinh_goc_id.toString() : null,
+        },
       });
     }
 
@@ -1132,6 +1194,23 @@ export const saveDraftToItinerary = async (req, res) => {
 
     // Sử dụng Prisma Transaction với timeout 30s để đảm bảo kết nối mạng Cloud Supabase không bị ngắt
     const newTrip = await prisma.$transaction(async (tx) => {
+      // Khóa nguyên tử chống lưu trùng khi gửi 2 lần liên tiếp / đồng thời
+      const claimed = await tx.ban_nhap_ais.updateMany({
+        where: {
+          id: draft.id,
+          trang_thai: { not: 'da_luu' },
+          lich_trinh_goc_id: null,
+        },
+        data: {
+          trang_thai: 'da_luu',
+        },
+      });
+      if (claimed.count === 0) {
+        const conflictErr = new Error('Bản nháp này đã được lưu thành lịch trình trước đó');
+        conflictErr.statusCode = 409;
+        throw conflictErr;
+      }
+
       // 1. Tạo lịch trình chính (lich_trinhs)
       const trip = await tx.lich_trinhs.create({
         data: {
@@ -1224,8 +1303,8 @@ export const saveDraftToItinerary = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('LỖI regenerateDay:', error);
-    res.status(500).json({ success: false, message: error.message });
+    console.error('LỖI saveDraftToItinerary:', error);
+    res.status(error.statusCode || 500).json({ success: false, message: error.message, data: null });
   }
 };
 // @route GET /api/ai/draft/:id
@@ -1257,7 +1336,7 @@ export const getDraftById = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('LỖI regenerateDay:', error);
-    res.status(500).json({ success: false, message: error.message });
+    console.error('LỖI saveDraftToItinerary:', error);
+    res.status(error.statusCode || 500).json({ success: false, message: error.message, data: null });
   }
 };

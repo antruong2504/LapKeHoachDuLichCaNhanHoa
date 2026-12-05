@@ -11,6 +11,7 @@ import { configureSecurityMiddleware } from './middleware/security.js';
 import { setupSocketHandlers } from './sockets/socketHandler.js';
 import { setupSwagger } from './docs/swagger.js';
 import { errorHandler, notFound } from './middleware/errorMiddleware.js';
+import { attachIdParamGuards } from './utils/parseId.js';
 
 // Polyfill BigInt toJSON cho Prisma
 BigInt.prototype.toJSON = function () {
@@ -110,23 +111,23 @@ import guideRoutes from './routes/guideRoutes.js';
 import chatRoutes from './routes/chatRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
-app.use('/api/auth', authRoutes);
-app.use('/api/trips', tripRoutes);
-app.use('/api/users', userRoutes);
-app.use('/api/categories', categoryRoutes);
-app.use('/api/admin/categories', categoryRoutes);
-app.use('/api/destinations', destinationRoutes);
-app.use('/api/admin/destinations', destinationRoutes);
-app.use('/api/provinces', destinationRoutes);
-app.use('/api/favorites', favoriteRoutes);
-app.use('/api/maps', mapRoutes);
-app.use('/api/weather', weatherRoutes);
-app.use('/api/ai', aiRoutes);
-app.use('/api/reviews', reviewRoutes);
-app.use('/api/guides', guideRoutes);
-app.use('/api/chat', chatRoutes);
-app.use('/api/notifications', notificationRoutes);
-app.use('/api/admin', adminRoutes);
+app.use('/api/auth', attachIdParamGuards(authRoutes));
+app.use('/api/trips', attachIdParamGuards(tripRoutes));
+app.use('/api/users', attachIdParamGuards(userRoutes));
+app.use('/api/categories', attachIdParamGuards(categoryRoutes));
+app.use('/api/admin/categories', attachIdParamGuards(categoryRoutes));
+app.use('/api/destinations', attachIdParamGuards(destinationRoutes));
+app.use('/api/admin/destinations', attachIdParamGuards(destinationRoutes));
+app.use('/api/provinces', attachIdParamGuards(destinationRoutes));
+app.use('/api/favorites', attachIdParamGuards(favoriteRoutes));
+app.use('/api/maps', attachIdParamGuards(mapRoutes));
+app.use('/api/weather', attachIdParamGuards(weatherRoutes));
+app.use('/api/ai', attachIdParamGuards(aiRoutes));
+app.use('/api/reviews', attachIdParamGuards(reviewRoutes));
+app.use('/api/guides', attachIdParamGuards(guideRoutes));
+app.use('/api/chat', attachIdParamGuards(chatRoutes));
+app.use('/api/notifications', attachIdParamGuards(notificationRoutes));
+app.use('/api/admin', attachIdParamGuards(adminRoutes));
 
 // Error handlers
 app.use(notFound);
