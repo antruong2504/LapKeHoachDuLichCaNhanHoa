@@ -92,7 +92,7 @@ model danh_mucs {
 }
 
 // -------------------------------------------------------
-// 5. dia_diems: Địa điểm du lịch (hỗ trợ xóa mềm trang_thai)
+// 5. dia_diems: Địa điểm du lịch (hỗ trợ xóa trang_thai)
 // -------------------------------------------------------
 model dia_diems {
   id             BigInt    @id @default(autoincrement())
@@ -109,7 +109,7 @@ model dia_diems {
   trai_nghiem_noi_bat Json?
   noi_bat        Boolean   @default(false)
   diem_danh_gia_tb Decimal? @default(0) @db.Decimal(3, 2)
-  trang_thai     String    @default("hien_thi") @db.VarChar(20) // hien_thi, da_xoa (Xóa mềm)
+  trang_thai     String    @default("hien_thi") @db.VarChar(20) // hien_thi, da_xoa (xóa)
   phien_ban      Int       @default(1) // Optimistic locking
   created_at     DateTime  @default(now())
   updated_at     DateTime? @updatedAt

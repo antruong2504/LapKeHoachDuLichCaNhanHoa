@@ -36,7 +36,10 @@ const AdminLayout = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-surface text-ink">
+      <div
+        className="flex items-center justify-center bg-surface text-ink"
+        style={{ zoom: 0.82, minHeight: 'calc(100vh / 0.82)' }}
+      >
         <div className="flex flex-col items-center gap-3">
           <div className="w-8 h-8 border-3 border-brand border-t-transparent rounded-full animate-spin" />
           <p className="text-sm text-ink-muted">Đang tải bảng điều khiển Quản trị...</p>
@@ -52,7 +55,10 @@ const AdminLayout = () => {
   const pageTitle = ROUTE_TITLES[location.pathname] || 'TripMate Portal';
 
   return (
-    <div className="min-h-screen flex bg-surface text-ink font-sans antialiased">
+    <div
+      className="flex bg-surface text-ink font-sans antialiased"
+      style={{ zoom: 0.82, minHeight: 'calc(100vh / 0.82)' }}
+    >
       {/* Sidebar Admin bên trái */}
       <AdminSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
@@ -117,7 +123,7 @@ const AdminLayout = () => {
         </header>
 
         {/* Content Outlet */}
-        <main className="flex-1 p-5 sm:p-6 lg:p-8 overflow-y-auto">
+        <main className="flex-1 p-4 sm:p-5 lg:p-6 overflow-y-auto">
           <Outlet />
         </main>
       </div>

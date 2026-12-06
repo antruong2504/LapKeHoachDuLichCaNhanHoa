@@ -313,8 +313,32 @@ export const createGuide = async (req, res) => {
       });
     }
 
+    const trimmedCover = typeof anh_dai_dien === 'string' ? anh_dai_dien.trim() : '';
+    if (trimmedCover.length > 500) {
+      return res.status(400).json({
+        success: false,
+        message: 'Đường dẫn ảnh đại diện không được vượt quá 500 ký tự. Vui lòng tải ảnh lên hoặc dùng URL ngắn hơn.',
+        data: null,
+        errors: [{ field: 'anh_dai_dien', message: 'URL ảnh tối đa 500 ký tự' }],
+      });
+    }
+
+    if (Array.isArray(hinh_anh_urls)) {
+      const tooLongUrl = hinh_anh_urls.find(
+        (u) => typeof u === 'string' && u.trim().length > 500
+      );
+      if (tooLongUrl) {
+        return res.status(400).json({
+          success: false,
+          message: 'Đường dẫn ảnh minh họa không được vượt quá 500 ký tự. Vui lòng tải ảnh lên hoặc dùng URL ngắn hơn.',
+          data: null,
+          errors: [{ field: 'hinh_anh_urls', message: 'URL ảnh tối đa 500 ký tự' }],
+        });
+      }
+    }
+
     const defaultCover =
-      (typeof anh_dai_dien === 'string' && anh_dai_dien.trim().slice(0, 500)) ||
+      trimmedCover ||
       'https://images.unsplash.com/photo-1528127269322-539801943592?w=900';
 
     let linkedTripId = null;
@@ -358,8 +382,8 @@ export const createGuide = async (req, res) => {
             if (u && typeof u === 'string' && u.trim()) urlsToEnsure.add(u.trim());
           });
         }
-        if (anh_dai_dien && anh_dai_dien.trim()) {
-          urlsToEnsure.add(anh_dai_dien.trim());
+        if (trimmedCover) {
+          urlsToEnsure.add(trimmedCover);
         }
 
         for (const url of urlsToEnsure) {

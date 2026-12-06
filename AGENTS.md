@@ -5,6 +5,7 @@ Tài liệu này là **nguồn quy tắc tối cao cho mọi AI Agent và lập 
 ---
 
 ## 1. THÔNG TIN CHUNG DỰ ÁN
+
 - **Tên dự án:** TripMate (Lập kế hoạch du lịch cá nhân hóa ứng dụng AI)
 - **Đơn vị phát triển:** Ban phát triển dự án TripMate
 - **Liên hệ hỗ trợ:** support@tripmate.vn (Hotline: 1900 6868)
@@ -19,6 +20,7 @@ Tài liệu này là **nguồn quy tắc tối cao cho mọi AI Agent và lập 
 ---
 
 ## 2. NGUYÊN TẮC BẤT KHẢ XÂM PHẠM (CRITICAL GUARDRAILS)
+
 1. **Thư mục `AI-TripPlanner/` là CHỈ ĐỌC (READ-ONLY):**
    - Tuyệt đối KHÔNG sửa đổi, di chuyển hoặc xóa bất kỳ file/thư mục nào trong `AI-TripPlanner/`.
    - Chỉ tham khảo logic thuật toán (Gemini AI, Leaflet + OSRM, OpenWeatherMap, security middlewares).
@@ -38,12 +40,14 @@ Tài liệu này là **nguồn quy tắc tối cao cho mọi AI Agent và lập 
    - Số điện thoại: 10 chữ số, bắt đầu bằng số `0` (`/^0\d{9}$/`).
    - Phân trang: cố định 10 bản ghi / trang cho tất cả danh sách có phân trang.
    - Hành động Admin (Khóa tài khoản PB16, Xóa cẩm nang PB14, Xóa đánh giá PB17): **Bắt buộc nhập lý do**, lưu lý do và gửi thông báo UTC+7 tới người dùng bị ảnh hưởng.
-   - Xóa địa điểm du lịch (PB19): Sử dụng **Xóa mềm (Soft Delete)** qua cờ `trang_thai = 'da_xoa'`.
+   - Xóa địa điểm du lịch (PB19): Sử dụng **xóa (Soft Delete)** qua cờ `trang_thai = 'da_xoa'`.
 
 ---
 
 ## 3. TECH STACK CHÍNH THỨC
+
 ### Backend (`LapKeHoachDuLichCaNhanHoa/BE/`):
+
 - **Runtime:** Node.js (v20+ LTS / v22 LTS), ES Modules (`"type": "module"`).
 - **Framework:** Express.js (`express`), `cors`, `helmet`, `morgan`, `compression`.
 - **Database & ORM:** MySQL 8.x / MariaDB (XAMPP) + **Prisma ORM** (`prisma`, `@prisma/client`).
@@ -54,6 +58,7 @@ Tài liệu này là **nguồn quy tắc tối cao cho mọi AI Agent và lập 
 - **Realtime Server:** `socket.io` tích hợp HTTP Server cho PB12 (Nhóm trò chuyện) và PB13 (Thông báo real-time).
 
 ### Frontend (`LapKeHoachDuLichCaNhanHoa/FE/`):
+
 - **Framework & Bundler:** React 19 / 18 + Vite.
 - **Styling:** TailwindCSS v4 / v3, icon từ `lucide-react`.
 - **Routing:** `react-router-dom` v6.
@@ -63,6 +68,7 @@ Tài liệu này là **nguồn quy tắc tối cao cho mọi AI Agent và lập 
 - **Realtime Client:** `socket.io-client`.
 
 ### Dịch vụ bên ngoài (External Services):
+
 - **AI Service (PB08):** Google Gemini API (`@google/generative-ai`), bắt buộc ép JSON Schema output, chọn địa điểm từ danh sách có sẵn trong DB theo tỉnh/thành phố, cảnh báo vượt ngân sách.
 - **Bản đồ & Định tuyến (PB06):** Leaflet + OpenStreetMap tile + OSRM Public Routing API (`https://router.project-osrm.org`), tối đa 10 địa điểm, điểm xuất phát nhập tay không dùng GPS, thuật toán TSP tối ưu quãng đường ngắn nhất.
 - **Thời tiết (PB07):** OpenWeatherMap 5-day / current forecast API (`https://api.openweathermap.org/data/2.5/`), hiển thị nhiệt độ, icon, trạng thái và nút "Thử lại" khi mất kết nối.
@@ -70,6 +76,7 @@ Tài liệu này là **nguồn quy tắc tối cao cho mọi AI Agent và lập 
 ---
 
 ## 4. CHUẨN ĐẶC TẢ DATABASE: 22 BẢNG MYSQL
+
 Tất cả bảng và cột sử dụng tên tiếng Việt `snake_case`, khóa chính kiểu `BIGINT AUTO_INCREMENT` (hoặc composite PK cho bảng liên kết):
 
 1. `tai_khoans` (id, ten_dang_nhap, mat_khau_hash, ho_ten, email, so_dien_thoai, vai_tro ['khach_hang', 'admin'], anh_dai_dien, trang_thai ['hoat_dong', 'bi_khoa'], ly_do_khoa, thoi_gian_khoa, created_at, updated_at)
@@ -98,7 +105,9 @@ Tất cả bảng và cột sử dụng tên tiếng Việt `snake_case`, khóa 
 ---
 
 ## 5. FORMAT API RESPONSE CHUẨN
+
 Tất cả endpoint HTTP trả về JSON bám theo cấu trúc 4 trường:
+
 ```json
 {
   "success": true,
@@ -107,7 +116,9 @@ Tất cả endpoint HTTP trả về JSON bám theo cấu trúc 4 trường:
   "errors": null
 }
 ```
+
 Khi lỗi (`success: false`):
+
 ```json
 {
   "success": false,
@@ -122,7 +133,9 @@ Khi lỗi (`success: false`):
 ---
 
 ## 6. QUY TRÌNH LÀM VIỆC THEO GIAI ĐOẠN (STRICT PHASE GATES)
+
 Sau mỗi giai đoạn hoặc chức năng hoàn thành, AI Agent bắt buộc phải:
+
 1. Đánh dấu `[x]` hoặc `✅ HOÀN THÀNH` ngay trong `TIEN_DO_DU_AN.md`.
 2. Ghi nhận cập nhật vào `CHANGELOG.md` và `docs/TASK_BOARD.md`.
 3. Kiểm tra code không có lỗi build/syntax.

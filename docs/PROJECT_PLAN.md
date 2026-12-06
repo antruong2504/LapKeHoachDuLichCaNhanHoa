@@ -8,13 +8,13 @@ Mô hình phát triển: **Scrum / Agile**
 
 ## 1. THÀNH VIÊN VÀ MA TRẬN TRÁCH NHIỆM (RACI MATRIX)
 
-| Bộ phận / Vai trò | Trách nhiệm chuyên môn |
-| :--- | :--- |
-| **Backend & Architecture Team** | Thiết kế kiến trúc Database 22 bảng, dựng core REST API, bảo mật JWT/RBAC, cấu hình Prisma ORM, kiểm thử tích hợp BE. |
-| **Frontend & UI/UX Team** | Dựng khung giao diện chuẩn TripMate (39 màn hình), thiết kế hệ thống component dùng chung (TailwindCSS, Modal, Pagination, Toast), quản lý state, phụ trách UI Customer & Admin. |
-| **AI & Maps Routing Team** | Tích hợp Google Gemini AI (PB08), tích hợp bản đồ Leaflet + OSRM routing (PB06), tích hợp OpenWeatherMap (PB07), xử lý kéo thả lộ trình `@dnd-kit`. |
-| **Realtime & Community Team** | Phát triển module Socket.io Trò chuyện nhóm (PB12), Thông báo realtime (PB13), Đánh giá địa điểm (PB10, PB17), Cẩm nang du lịch (PB11, PB14). |
-| **Database & QA Testing Team** | Phát triển Quản lý danh mục (PB15), Quản lý tài khoản (PB16), Thống kê báo cáo (PB18), viết Database Seeder dữ liệu mẫu, viết kịch bản kiểm thử Acceptance Criteria. |
+| Bộ phận / Vai trò               | Trách nhiệm chuyên môn                                                                                                                                                           |
+| :------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Backend & Architecture Team** | Thiết kế kiến trúc Database 22 bảng, dựng core REST API, bảo mật JWT/RBAC, cấu hình Prisma ORM, kiểm thử tích hợp BE.                                                            |
+| **Frontend & UI/UX Team**       | Dựng khung giao diện chuẩn TripMate (39 màn hình), thiết kế hệ thống component dùng chung (TailwindCSS, Modal, Pagination, Toast), quản lý state, phụ trách UI Customer & Admin. |
+| **AI & Maps Routing Team**      | Tích hợp Google Gemini AI (PB08), tích hợp bản đồ Leaflet + OSRM routing (PB06), tích hợp OpenWeatherMap (PB07), xử lý kéo thả lộ trình `@dnd-kit`.                              |
+| **Realtime & Community Team**   | Phát triển module Socket.io Trò chuyện nhóm (PB12), Thông báo realtime (PB13), Đánh giá địa điểm (PB10, PB17), Cẩm nang du lịch (PB11, PB14).                                    |
+| **Database & QA Testing Team**  | Phát triển Quản lý danh mục (PB15), Quản lý tài khoản (PB16), Thống kê báo cáo (PB18), viết Database Seeder dữ liệu mẫu, viết kịch bản kiểm thử Acceptance Criteria.             |
 
 ---
 
@@ -35,8 +35,9 @@ Mô hình phát triển: **Scrum / Agile**
 ---
 
 ### SPRINT 1: NỀN TẢNG TÀI KHOẢN, BẢO MẬT VÀ DỮ LIỆU ĐỊA ĐIỂM / DANH MỤC GỐC
+
 - **Thời gian:** 23/10/2026 – 05/11/2026 (2 tuần)
-- **Mục tiêu:** Xây dựng cơ sở dữ liệu 22 bảng MySQL, xác thực JWT, hồ sơ người dùng, quản lý danh mục địa điểm 2 cấp và quản trị địa điểm du lịch (CRUD + xóa mềm).
+- **Mục tiêu:** Xây dựng cơ sở dữ liệu 22 bảng MySQL, xác thực JWT, hồ sơ người dùng, quản lý danh mục địa điểm 2 cấp và quản trị địa điểm du lịch (CRUD + xóa).
 - **Phân rã công việc:**
   - **PB01 (Đăng ký tài khoản - `UI_01`):**
     - FE (Thúy An): Thiết kế màn hình đăng ký form chuẩn, validation hiển thị lỗi inline.
@@ -56,12 +57,13 @@ Mô hình phát triển: **Scrum / Agile**
     - Test (Hòa): Kiểm thử thêm mục thứ 11, kiểm thử trùng tên có dấu/không dấu.
   - **PB19 (Quản lý địa điểm du lịch - `UI_27, UI_28`):**
     - FE (Hoài An): Form thêm/sửa địa điểm, upload ảnh, chọn tọa độ và danh mục con.
-    - BE (Hòa): API CRUD địa điểm, xử lý Xóa mềm (`trang_thai = 'da_xoa'`), Optimistic Locking `phien_ban`.
-    - Test (Tần): Kiểm thử xóa mềm, chống ghi đè phiên bản cũ.
+    - BE (Hòa): API CRUD địa điểm, xử lý xóa (`trang_thai = 'da_xoa'`), Optimistic Locking `phien_ban`.
+    - Test (Tần): Kiểm thử xóa, chống ghi đè phiên bản cũ.
 
 ---
 
 ### SPRINT 2: KHÁM PHÁ ĐỊA ĐIỂM, BẢN ĐỒ LỘ TRÌNH, DỰ BÁO THỜI TIẾT VÀ LẬP LỊCH TRÌNH (AI & THỦ CÔNG)
+
 - **Thời gian:** 06/11/2026 – 19/11/2026 (2 tuần)
 - **Mục tiêu:** Hoàn thiện trải nghiệm cốt lõi của TripMate: tìm kiếm địa điểm, bản đồ OSRM tối ưu lộ trình, thời tiết OpenWeatherMap, tạo lịch trình tự động bằng Gemini AI và tạo lịch trình thủ công.
 - **Phân rã công việc:**
@@ -87,13 +89,14 @@ Mô hình phát triển: **Scrum / Agile**
     - FE (Hoài An): Cho phép người dùng tự phân chia ngày, thêm địa điểm từ danh sách/yêu thích, sắp xếp thứ tự chặng.
     - BE (Hòa): API lưu lịch trình thủ công `POST /api/trips/manual`.
   - **PB09 (Quản lý lịch trình cá nhân - `UI_20–22`):**
-    - FE (Thúy An): Danh sách lịch trình của tôi, màn hình xem chi tiết/sửa lịch trình, cảnh báo địa điểm đã xóa mềm, modal xác nhận xóa.
+    - FE (Thúy An): Danh sách lịch trình của tôi, màn hình xem chi tiết/sửa lịch trình, cảnh báo địa điểm đã xóa, modal xác nhận xóa.
     - BE (Hòa): API `GET, PUT, DELETE /api/trips`, kiểm tra quyền sở hữu `tai_khoan_id`, Optimistic Locking.
-    - Test (Tần): Kiểm tra hiển thị snapshot khi địa điểm gốc bị xóa mềm.
+    - Test (Tần): Kiểm tra hiển thị snapshot khi địa điểm gốc bị xóa.
 
 ---
 
 ### SPRINT 3: TƯƠNG TÁC CỘNG ĐỒNG, CHAT REALTIME, THÔNG BÁO VÀ QUẢN TRỊ TOÀN DIỆN
+
 - **Thời gian:** 20/11/2026 – 11/12/2026 (3 tuần)
 - **Mục tiêu:** Hoàn thiện các tính năng tương tác mạng xã hội thu nhỏ (đánh giá, cẩm nang, chat realtime, thông báo) và bộ công cụ quản trị Admin (kiểm duyệt cẩm nang/đánh giá, khóa tài khoản, thống kê báo cáo Recharts).
 - **Phân rã công việc:**

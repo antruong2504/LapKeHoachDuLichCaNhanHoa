@@ -1,14 +1,14 @@
-import api from './api';
+import api from "./api";
 
 export const destinationService = {
   // Lấy danh sách tỉnh / thành
   getProvinces: async () => {
-    return await api.get('/destinations/provinces');
+    return await api.get("/destinations/provinces");
   },
 
   // Lấy danh sách địa điểm (có phân trang & bộ lọc)
   getDestinations: async (params = {}) => {
-    return await api.get('/destinations', { params });
+    return await api.get("/destinations", { params });
   },
 
   // Lấy chi tiết 1 địa điểm
@@ -18,7 +18,7 @@ export const destinationService = {
 
   // Tạo địa điểm mới (Admin)
   createDestination: async (data) => {
-    return await api.post('/destinations', data);
+    return await api.post("/destinations", data);
   },
 
   // Cập nhật địa điểm (Admin - có phien_ban)
@@ -31,39 +31,39 @@ export const destinationService = {
     return await api.patch(`/destinations/${id}/toggle-featured`);
   },
 
-  // Xóa mềm địa điểm
+  // xóa địa điểm
   deleteDestination: async (id) => {
     return await api.delete(`/destinations/${id}`);
   },
 
-  // Khôi phục địa điểm đã xóa mềm
+  // Khôi phục địa điểm đã xóa
   restoreDestination: async (id) => {
     return await api.patch(`/destinations/${id}/restore`);
   },
 
   // Tải lên hình ảnh địa điểm
   uploadImage: async (formData) => {
-    return await api.post('/destinations/upload', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+    return await api.post("/destinations/upload", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
     });
   },
 
   // Nhập hàng loạt địa điểm từ file CSV/JSON (Admin)
   bulkImport: async (data) => {
-    return await api.post('/destinations/bulk-import', data);
+    return await api.post("/destinations/bulk-import", data);
   },
 
   // Tải file Excel mẫu (.xlsx) có sẵn Dropdown khóa dữ liệu (Admin)
   downloadImportTemplateXlsx: async () => {
-    return await api.get('/destinations/import-template', {
-      responseType: 'blob',
+    return await api.get("/destinations/import-template", {
+      responseType: "blob",
     });
   },
 
   // Đọc file Excel (.xlsx) tải lên thành danh sách item (Admin)
   parseExcelImport: async (formData) => {
-    return await api.post('/destinations/import-parse', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+    return await api.post("/destinations/import-parse", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
     });
   },
 };

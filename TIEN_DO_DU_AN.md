@@ -95,8 +95,8 @@
     - [x] BE: CRUD nhóm danh mục và danh mục con (tối đa 10 mục con/nhóm, chống trùng tên không dấu, bảo vệ xóa khi có địa điểm liên kết).
     - [x] FE: Bảng quản lý cây danh mục 2 cấp (`UI_29`), thanh tiến độ 10 mục con/nhóm, modal thêm/sửa nhóm và danh mục con (`UI_30`), modal cảnh báo xóa an toàn.
   - [x] **PB19: Admin Quản lý địa điểm du lịch (`UI_27, UI_28`)** ✅ (Hoàn thành 23/11/2026)
-    - [x] BE: CRUD địa điểm du lịch, cờ nổi bật, Optimistic Locking `phien_ban` (chặn xung đột ghi đè HTTP 409), Xóa mềm `trang_thai = 'da_xoa'`, phân trang 10 mục/trang, upload ảnh.
-    - [x] FE: Bảng địa điểm phân trang 10 mục/trang (`UI_27`), bộ lọc tỉnh thành/danh mục/trạng thái/nổi bật, form thêm/sửa địa điểm (`UI_28`), upload ảnh CDN/local, toggle cờ nổi bật, modal xóa mềm & khôi phục.
+    - [x] BE: CRUD địa điểm du lịch, cờ nổi bật, Optimistic Locking `phien_ban` (chặn xung đột ghi đè HTTP 409), xóa `trang_thai = 'da_xoa'`, phân trang 10 mục/trang, upload ảnh.
+    - [x] FE: Bảng địa điểm phân trang 10 mục/trang (`UI_27`), bộ lọc tỉnh thành/danh mục/trạng thái/nổi bật, form thêm/sửa địa điểm (`UI_28`), upload ảnh CDN/local, toggle cờ nổi bật, modal xóa & khôi phục.
   - [x] Cập nhật `CHANGELOG.md` và `docs/TASK_BOARD.md`, hoàn tất toàn diện Sprint 1.
 
 ---
@@ -125,8 +125,8 @@
     - [x] BE: API lưu lịch trình tự tạo `POST /api/trips/manual` với danh sách ngày và địa điểm tùy chọn, kiểm tra ràng buộc ngày (tối đa 14 ngày), tính tổng chi phí ước tính, cảnh báo vượt ngân sách, lưu Prisma interactive transaction bảo toàn dữ liệu Snapshot tại `lich_trinh_chi_tiets`.
     - [x] FE: Giao diện chia ngày `ManualTripCreatePage.jsx` (`UI_19`), bộ tab chọn ngày, modal chọn địa điểm có sẵn theo tỉnh/thành từ CSDL, thêm điểm dừng tự do, kéo thả sắp xếp thứ tự chặng `@dnd-kit`, tùy chỉnh thời gian/chi phí/ghi chú từng chặng, thanh tổng kết ngân sách và lưu lịch trình vào tài khoản.
   - [x] **PB09: Quản lý lịch trình cá nhân (`UI_20–22`)** ✅ (Hoàn thành 23/11/2026)
-    - [x] BE: API lấy danh sách toàn bộ lịch trình `GET /api/trips` (không phân trang), xem chi tiết `GET /api/trips/:id` (bảo toàn Snapshot kèm cảnh báo `dia_diem_da_xoa: true` khi địa điểm gốc bị xóa mềm), sửa lịch trình `PUT /api/trips/:id` (Optimistic Locking `phien_ban`, chặn xung đột HTTP 409), xóa lịch trình `DELETE /api/trips/:id` (dọn sạch CSDL cascade).
-    - [x] FE: Màn hình danh sách lịch trình `MyTripsPage.jsx` (`UI_20`) với bộ lọc tab (Tất cả/AI/Thủ công), thẻ lịch trình chi tiết; màn hình chi tiết `TripDetailPage.jsx` (`UI_21`) với sửa inline thông tin chuyến đi kèm Optimistic locking, cảnh báo khi địa điểm bị xóa mềm; Modal xác nhận xóa màu đỏ (`UI_22`).
+    - [x] BE: API lấy danh sách toàn bộ lịch trình `GET /api/trips` (không phân trang), xem chi tiết `GET /api/trips/:id` (bảo toàn Snapshot kèm cảnh báo `dia_diem_da_xoa: true` khi địa điểm gốc bị xóa), sửa lịch trình `PUT /api/trips/:id` (Optimistic Locking `phien_ban`, chặn xung đột HTTP 409), xóa lịch trình `DELETE /api/trips/:id` (dọn sạch CSDL cascade).
+    - [x] FE: Màn hình danh sách lịch trình `MyTripsPage.jsx` (`UI_20`) với bộ lọc tab (Tất cả/AI/Thủ công), thẻ lịch trình chi tiết; màn hình chi tiết `TripDetailPage.jsx` (`UI_21`) với sửa inline thông tin chuyến đi kèm Optimistic locking, cảnh báo khi địa điểm bị xóa; Modal xác nhận xóa màu đỏ (`UI_22`).
   - [x] Cập nhật `CHANGELOG.md` và `docs/TASK_BOARD.md`, hoàn tất toàn diện 7/7 PB Sprint 2, dừng lại để nhóm test nghiệm thu Sprint 2.
 
 ---

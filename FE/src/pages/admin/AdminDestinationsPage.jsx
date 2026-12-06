@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import React, { useState, useEffect } from "react";
+import { MapContainer, TileLayer, Marker, useMapEvents } from "react-leaflet";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
 import {
   MapPin,
   Search,
@@ -22,18 +22,18 @@ import {
   Image as ImageIcon,
   ShieldCheck,
   Download,
-} from 'lucide-react';
-import { destinationService } from '../../services/destinationService';
-import { categoryService } from '../../services/categoryService';
-import { toast } from '../../utils/toast';
+} from "lucide-react";
+import { destinationService } from "../../services/destinationService";
+import { categoryService } from "../../services/categoryService";
+import { toast } from "../../utils/toast";
 import {
   downloadDestinationImportTemplate,
   parseDestinationImportFile,
   validateDestinationImportRows,
-} from '../../utils/destinationCsv';
+} from "../../utils/destinationCsv";
 
 const mapPinIcon = L.divIcon({
-  className: '',
+  className: "",
   html: '<div style="width:26px;height:26px;border-radius:9999px;background:#006b5f;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.3);"></div>',
   iconSize: [26, 26],
   iconAnchor: [13, 13],
@@ -54,36 +54,44 @@ export default function AdminDestinationsPage() {
   const [categoryTree, setCategoryTree] = useState([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [showMapPicker, setShowMapPicker] = useState(false);
   const [isDraggingImg, setIsDraggingImg] = useState(false);
 
   // Filters & Pagination
-  const [search, setSearch] = useState('');
-  const [selectedProvince, setSelectedProvince] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
-  const [selectedStatus, setSelectedStatus] = useState('all');
+  const [search, setSearch] = useState("");
+  const [selectedProvince, setSelectedProvince] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [selectedStatus, setSelectedStatus] = useState("all");
   const [page, setPage] = useState(1);
-  const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
-  const [globalStats, setGlobalStats] = useState({ total_featured: 0, avg_rating: 0 });
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 10,
+    total: 0,
+    totalPages: 1,
+  });
+  const [globalStats, setGlobalStats] = useState({
+    total_featured: 0,
+    avg_rating: 0,
+  });
 
   // Modal State (UI_28)
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({
     id: null,
-    ten_dia_diem: '',
-    tinh_thanh_id: '',
-    mo_ta_ngan: '',
-    mo_ta_chi_tiet: '',
-    dia_chi: '',
-    vi_do: '',
-    kinh_do: '',
+    ten_dia_diem: "",
+    tinh_thanh_id: "",
+    mo_ta_ngan: "",
+    mo_ta_chi_tiet: "",
+    dia_chi: "",
+    vi_do: "",
+    kinh_do: "",
     gia_tham_quan: 0,
-    anh_dai_dien: '',
-    thoi_diem_ly_tuong: '',
-    trai_nghiem_noi_bat: '',
+    anh_dai_dien: "",
+    thoi_diem_ly_tuong: "",
+    trai_nghiem_noi_bat: "",
     hinh_anh_phu: [],
     noi_bat: false,
     danh_muc_ids: [],
@@ -96,15 +104,19 @@ export default function AdminDestinationsPage() {
 
   // Bulk Import State
   const [isImportOpen, setIsImportOpen] = useState(false);
-  const [importFileName, setImportFileName] = useState('');
+  const [importFileName, setImportFileName] = useState("");
   const [importItems, setImportItems] = useState([]);
-  const [importMode, setImportMode] = useState('skip');
+  const [importMode, setImportMode] = useState("skip");
   const [importPreview, setImportPreview] = useState(null);
   const [importLoading, setImportLoading] = useState(false);
 
   const runImportPreview = async (itemsToCheck, modeToUse) => {
     if (!itemsToCheck || itemsToCheck.length === 0) return;
-    const localChecks = validateDestinationImportRows(itemsToCheck, provinces, categoryTree);
+    const localChecks = validateDestinationImportRows(
+      itemsToCheck,
+      provinces,
+      categoryTree,
+    );
     const localErrors = localChecks.filter(Boolean);
     const validItems = itemsToCheck.filter((_, idx) => !localChecks[idx]);
 
@@ -131,7 +143,7 @@ export default function AdminDestinationsPage() {
       });
       if (res?.success && res.data) {
         const mergedRows = [...(res.data.rows || []), ...localErrors].sort(
-          (a, b) => a.rowNumber - b.rowNumber
+          (a, b) => a.rowNumber - b.rowNumber,
         );
         setImportPreview({
           summary: {
@@ -145,7 +157,7 @@ export default function AdminDestinationsPage() {
         });
       }
     } catch (err) {
-      toast.error(err?.message || 'Không thể kiểm tra dữ liệu file tải lên');
+      toast.error(err?.message || "Không thể kiểm tra dữ liệu file tải lên");
     } finally {
       setImportLoading(false);
     }
@@ -155,17 +167,17 @@ export default function AdminDestinationsPage() {
     try {
       const blob = await destinationService.downloadImportTemplateXlsx();
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
+      const a = document.createElement("a");
       a.href = url;
-      a.download = 'tripmate-mau-nhap-dia-diem.xlsx';
+      a.download = "tripmate-mau-nhap-dia-diem.xlsx";
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      toast.success('Đã tải file Excel mẫu (.XLSX) kèm Dropdown khóa dữ liệu');
+      toast.success("Đã tải file Excel mẫu (.XLSX) kèm Dropdown khóa dữ liệu");
     } catch {
       downloadDestinationImportTemplate();
-      toast.info('Đã tải file mẫu (.CSV) dự phòng');
+      toast.info("Đã tải file mẫu (.CSV) dự phòng");
     }
   };
 
@@ -178,7 +190,7 @@ export default function AdminDestinationsPage() {
       if (/\.xlsx?$/i.test(file.name)) {
         setImportLoading(true);
         const fd = new FormData();
-        fd.append('file', file);
+        fd.append("file", file);
         const res = await destinationService.parseExcelImport(fd);
         parsed = res?.data?.items || [];
       } else {
@@ -189,10 +201,13 @@ export default function AdminDestinationsPage() {
     } catch (err) {
       setImportItems([]);
       setImportPreview(null);
-      toast.error(err?.message || 'Không thể đọc file. Vui lòng dùng đúng file mẫu .XLSX, .CSV hoặc .JSON.');
+      toast.error(
+        err?.message ||
+          "Không thể đọc file. Vui lòng dùng đúng file mẫu .XLSX, .CSV hoặc .JSON.",
+      );
     } finally {
       setImportLoading(false);
-      e.target.value = '';
+      e.target.value = "";
     }
   };
 
@@ -205,9 +220,11 @@ export default function AdminDestinationsPage() {
 
   const handleConfirmImport = async () => {
     if (importItems.length === 0 || !importPreview) return;
-    const actionable = (importPreview.summary?.create || 0) + (importPreview.summary?.update || 0);
+    const actionable =
+      (importPreview.summary?.create || 0) +
+      (importPreview.summary?.update || 0);
     if (actionable === 0) {
-      toast.info('Không có dòng hợp lệ nào để nhập vào hệ thống.');
+      toast.info("Không có dòng hợp lệ nào để nhập vào hệ thống.");
       return;
     }
     try {
@@ -218,21 +235,21 @@ export default function AdminDestinationsPage() {
         dryRun: false,
       });
       if (res?.success) {
-        toast.success(res.message || 'Nhập hàng loạt địa điểm thành công!');
+        toast.success(res.message || "Nhập hàng loạt địa điểm thành công!");
         try {
-          localStorage.removeItem('tripmate_home_snapshot_v1');
+          localStorage.removeItem("tripmate_home_snapshot_v1");
         } catch {
           // ignore
         }
         setIsImportOpen(false);
-        setImportFileName('');
+        setImportFileName("");
         setImportItems([]);
         setImportPreview(null);
         setPage(1);
         fetchDestinations();
       }
     } catch (err) {
-      toast.error(err?.message || 'Lỗi khi nhập hàng loạt địa điểm');
+      toast.error(err?.message || "Lỗi khi nhập hàng loạt địa điểm");
     } finally {
       setImportLoading(false);
     }
@@ -257,14 +274,14 @@ export default function AdminDestinationsPage() {
       if (provRes?.data) setProvinces(provRes.data);
       if (treeRes?.data) setCategoryTree(treeRes.data);
     } catch (err) {
-      console.error('Lỗi tải dữ liệu danh mục & tỉnh thành:', err);
+      console.error("Lỗi tải dữ liệu danh mục & tỉnh thành:", err);
     }
   };
 
   const fetchDestinations = async () => {
     try {
       setLoading(true);
-      setError('');
+      setError("");
       const params = {
         page,
         limit: 10,
@@ -281,7 +298,7 @@ export default function AdminDestinationsPage() {
         if (res.stats) setGlobalStats(res.stats);
       }
     } catch (err) {
-      setError('Không thể tải danh sách địa điểm. Vui lòng thử lại sau.');
+      setError("Không thể tải danh sách địa điểm. Vui lòng thử lại sau.");
     } finally {
       setLoading(false);
     }
@@ -297,17 +314,17 @@ export default function AdminDestinationsPage() {
   const handleOpenCreate = () => {
     setFormData({
       id: null,
-      ten_dia_diem: '',
-      tinh_thanh_id: provinces[0]?.id || '',
-      mo_ta_ngan: '',
-      mo_ta_chi_tiet: '',
-      dia_chi: '',
-      vi_do: '',
-      kinh_do: '',
+      ten_dia_diem: "",
+      tinh_thanh_id: provinces[0]?.id || "",
+      mo_ta_ngan: "",
+      mo_ta_chi_tiet: "",
+      dia_chi: "",
+      vi_do: "",
+      kinh_do: "",
       gia_tham_quan: 0,
-      anh_dai_dien: '',
-      thoi_diem_ly_tuong: '',
-      trai_nghiem_noi_bat: '',
+      anh_dai_dien: "",
+      thoi_diem_ly_tuong: "",
+      trai_nghiem_noi_bat: "",
       hinh_anh_phu: [],
       noi_bat: false,
       danh_muc_ids: [],
@@ -322,23 +339,23 @@ export default function AdminDestinationsPage() {
   const handleOpenEdit = (dest) => {
     setFormData({
       id: dest.id,
-      ten_dia_diem: dest.ten_dia_diem || '',
-      tinh_thanh_id: dest.tinh_thanh_id || '',
-      mo_ta_ngan: dest.mo_ta_ngan || '',
-      mo_ta_chi_tiet: dest.mo_ta_chi_tiet || '',
-      dia_chi: dest.dia_chi || '',
-      vi_do: dest.vi_do !== null ? dest.vi_do : '',
-      kinh_do: dest.kinh_do !== null ? dest.kinh_do : '',
+      ten_dia_diem: dest.ten_dia_diem || "",
+      tinh_thanh_id: dest.tinh_thanh_id || "",
+      mo_ta_ngan: dest.mo_ta_ngan || "",
+      mo_ta_chi_tiet: dest.mo_ta_chi_tiet || "",
+      dia_chi: dest.dia_chi || "",
+      vi_do: dest.vi_do !== null ? dest.vi_do : "",
+      kinh_do: dest.kinh_do !== null ? dest.kinh_do : "",
       gia_tham_quan: dest.gia_tham_quan || 0,
-      anh_dai_dien: dest.anh_dai_dien || '',
-      thoi_diem_ly_tuong: dest.thoi_diem_ly_tuong || '',
+      anh_dai_dien: dest.anh_dai_dien || "",
+      thoi_diem_ly_tuong: dest.thoi_diem_ly_tuong || "",
       trai_nghiem_noi_bat: Array.isArray(dest.trai_nghiem_noi_bat)
-        ? dest.trai_nghiem_noi_bat.join('\n')
-        : '',
+        ? dest.trai_nghiem_noi_bat.join("\n")
+        : "",
       hinh_anh_phu: Array.isArray(dest.hinh_anhs)
         ? dest.hinh_anhs.map((img) => ({
-            duong_dan: img.duong_dan || '',
-            mo_ta: img.mo_ta || '',
+            duong_dan: img.duong_dan || "",
+            mo_ta: img.mo_ta || "",
           }))
         : [],
       noi_bat: Boolean(dest.noi_bat),
@@ -354,11 +371,11 @@ export default function AdminDestinationsPage() {
   const handleSaveDestination = async (e) => {
     e.preventDefault();
     if (!formData.ten_dia_diem.trim()) {
-      toast.error('Vui lòng nhập tên địa điểm');
+      toast.error("Vui lòng nhập tên địa điểm");
       return;
     }
     if (!formData.tinh_thanh_id) {
-      toast.error('Vui lòng chọn Tỉnh / Thành phố');
+      toast.error("Vui lòng chọn Tỉnh / Thành phố");
       return;
     }
 
@@ -375,13 +392,17 @@ export default function AdminDestinationsPage() {
       }
       setIsFormOpen(false);
       fetchDestinations();
-      setTimeout(() => setSuccess(''), 4000);
+      setTimeout(() => setSuccess(""), 4000);
     } catch (err) {
       if (err.response?.status === 409) {
         // Xung đột Optimistic Locking
-        setConflictError(err.response.data.message || 'Xung đột phiên bản dữ liệu!');
+        setConflictError(
+          err.response.data.message || "Xung đột phiên bản dữ liệu!",
+        );
       } else {
-        toast.error(err.response?.data?.message || 'Có lỗi xảy ra khi lưu địa điểm');
+        toast.error(
+          err.response?.data?.message || "Có lỗi xảy ra khi lưu địa điểm",
+        );
       }
     } finally {
       setActionLoading(false);
@@ -399,17 +420,22 @@ export default function AdminDestinationsPage() {
     setTogglingIds((prev) => ({ ...prev, [dest.id]: true }));
     setDestinations((prev) =>
       prev.map((d) =>
-        d.id === dest.id ? { ...d, noi_bat: !prevValue, phien_ban: prevVersion + 1 } : d
-      )
+        d.id === dest.id
+          ? { ...d, noi_bat: !prevValue, phien_ban: prevVersion + 1 }
+          : d,
+      ),
     );
     setGlobalStats((prev) => ({
       ...prev,
-      total_featured: Math.max(0, (prev.total_featured || 0) + (prevValue ? -1 : 1)),
+      total_featured: Math.max(
+        0,
+        (prev.total_featured || 0) + (prevValue ? -1 : 1),
+      ),
     }));
 
     try {
       const res = await destinationService.toggleFeatured(dest.id);
-      if (res?.data && typeof res.data.noi_bat === 'boolean') {
+      if (res?.data && typeof res.data.noi_bat === "boolean") {
         setDestinations((prev) =>
           prev.map((d) =>
             d.id === dest.id
@@ -418,26 +444,31 @@ export default function AdminDestinationsPage() {
                   noi_bat: res.data.noi_bat,
                   phien_ban: res.data.phien_ban ?? d.phien_ban,
                 }
-              : d
-          )
+              : d,
+          ),
         );
       }
       try {
-        localStorage.removeItem('tripmate_home_snapshot_v1');
+        localStorage.removeItem("tripmate_home_snapshot_v1");
       } catch {
         // ignore
       }
     } catch (err) {
       setDestinations((prev) =>
         prev.map((d) =>
-          d.id === dest.id ? { ...d, noi_bat: prevValue, phien_ban: prevVersion } : d
-        )
+          d.id === dest.id
+            ? { ...d, noi_bat: prevValue, phien_ban: prevVersion }
+            : d,
+        ),
       );
       setGlobalStats((prev) => ({
         ...prev,
-        total_featured: Math.max(0, (prev.total_featured || 0) + (prevValue ? 1 : -1)),
+        total_featured: Math.max(
+          0,
+          (prev.total_featured || 0) + (prevValue ? 1 : -1),
+        ),
       }));
-      toast.error('Không thể đổi trạng thái nổi bật');
+      toast.error("Không thể đổi trạng thái nổi bật");
     } finally {
       setTogglingIds((prev) => {
         const next = { ...prev };
@@ -453,13 +484,15 @@ export default function AdminDestinationsPage() {
     try {
       setActionLoading(true);
       await destinationService.deleteDestination(deleteTarget.id);
-      setSuccess(`Đã xóa mềm địa điểm "${deleteTarget.ten_dia_diem}" vào thùng rác.`);
-      toast.success('Đã chuyển địa điểm vào thùng rác.');
+      setSuccess(
+        `Đã xóa địa điểm "${deleteTarget.ten_dia_diem}" vào thùng rác.`,
+      );
+      toast.success("Đã chuyển địa điểm vào thùng rác.");
       setDeleteTarget(null);
       fetchDestinations();
-      setTimeout(() => setSuccess(''), 4000);
+      setTimeout(() => setSuccess(""), 4000);
     } catch (err) {
-      toast.error('Lỗi khi xóa địa điểm');
+      toast.error("Lỗi khi xóa địa điểm");
     } finally {
       setActionLoading(false);
     }
@@ -473,9 +506,9 @@ export default function AdminDestinationsPage() {
       setSuccess(`Đã khôi phục địa điểm "${dest.ten_dia_diem}"!`);
       toast.success(`Đã khôi phục "${dest.ten_dia_diem}"`);
       fetchDestinations();
-      setTimeout(() => setSuccess(''), 4000);
+      setTimeout(() => setSuccess(""), 4000);
     } catch (err) {
-      toast.error('Lỗi khi khôi phục địa điểm');
+      toast.error("Lỗi khi khôi phục địa điểm");
     } finally {
       setActionLoading(false);
     }
@@ -485,12 +518,12 @@ export default function AdminDestinationsPage() {
   const uploadSingleImage = async (file, asGallery = false) => {
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
-      toast.error('Ảnh vượt quá giới hạn 5MB.');
+      toast.error("Ảnh vượt quá giới hạn 5MB.");
       return;
     }
 
     const uploadData = new FormData();
-    uploadData.append('image', file);
+    uploadData.append("image", file);
 
     try {
       setActionLoading(true);
@@ -502,23 +535,23 @@ export default function AdminDestinationsPage() {
           }
           if (asGallery || prev.anh_dai_dien) {
             if (prev.hinh_anh_phu.length >= 9 && prev.anh_dai_dien) {
-              toast.error('Tối đa 10 ảnh (1 ảnh đại diện + 9 ảnh phụ).');
+              toast.error("Tối đa 10 ảnh (1 ảnh đại diện + 9 ảnh phụ).");
               return prev;
             }
             return {
               ...prev,
               anh_dai_dien: prev.anh_dai_dien || res.data.url,
               hinh_anh_phu: prev.anh_dai_dien
-                ? [...prev.hinh_anh_phu, { duong_dan: res.data.url, mo_ta: '' }]
+                ? [...prev.hinh_anh_phu, { duong_dan: res.data.url, mo_ta: "" }]
                 : prev.hinh_anh_phu,
             };
           }
           return { ...prev, anh_dai_dien: res.data.url };
         });
-        toast.success('Đã tải ảnh lên thành công!');
+        toast.success("Đã tải ảnh lên thành công!");
       }
     } catch (err) {
-      toast.error('Không thể tải ảnh lên. Vui lòng thử lại.');
+      toast.error("Không thể tải ảnh lên. Vui lòng thử lại.");
     } finally {
       setActionLoading(false);
     }
@@ -527,19 +560,21 @@ export default function AdminDestinationsPage() {
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     await uploadSingleImage(file, false);
-    e.target.value = '';
+    e.target.value = "";
   };
 
   const handleDropImages = async (e) => {
     e.preventDefault();
     setIsDraggingImg(false);
-    const files = Array.from(e.dataTransfer.files || []).filter((f) => f.type.startsWith('image/'));
+    const files = Array.from(e.dataTransfer.files || []).filter((f) =>
+      f.type.startsWith("image/"),
+    );
     for (const file of files.slice(0, 5)) {
       await uploadSingleImage(file, true);
     }
   };
 
-  const escapeCsvCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+  const escapeCsvCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
 
   const handleExportDestinations = async (format) => {
     let exportList = destinations;
@@ -552,14 +587,19 @@ export default function AdminDestinationsPage() {
       if (selectedProvince) baseParams.tinh_thanh_id = selectedProvince;
       if (selectedCategory) baseParams.danh_muc_id = selectedCategory;
 
-      const firstRes = await destinationService.getDestinations({ ...baseParams, page: 1 });
+      const firstRes = await destinationService.getDestinations({
+        ...baseParams,
+        page: 1,
+      });
       if (firstRes?.success && Array.isArray(firstRes.data)) {
         const collected = [...firstRes.data];
         const totalPages = firstRes.pagination?.totalPages || 1;
         if (totalPages > 1) {
           const pagePromises = [];
           for (let p = 2; p <= totalPages; p += 1) {
-            pagePromises.push(destinationService.getDestinations({ ...baseParams, page: p }));
+            pagePromises.push(
+              destinationService.getDestinations({ ...baseParams, page: p }),
+            );
           }
           const rest = await Promise.all(pagePromises);
           rest.forEach((r) => {
@@ -573,16 +613,18 @@ export default function AdminDestinationsPage() {
     }
 
     if (exportList.length === 0) {
-      toast.info('Không có dữ liệu địa điểm để xuất.');
+      toast.info("Không có dữ liệu địa điểm để xuất.");
       return;
     }
 
     const dateTag = new Date().toISOString().slice(0, 10);
 
-    if (format === 'json') {
-      const blob = new Blob([JSON.stringify(exportList, null, 2)], { type: 'application/json' });
+    if (format === "json") {
+      const blob = new Blob([JSON.stringify(exportList, null, 2)], {
+        type: "application/json",
+      });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
+      const a = document.createElement("a");
       a.href = url;
       a.download = `tripmate-dia-diem-${dateTag}.json`;
       document.body.appendChild(a);
@@ -594,58 +636,66 @@ export default function AdminDestinationsPage() {
     }
 
     const headers = [
-      'Mã ĐĐ',
-      'Tên địa điểm',
-      'Tỉnh / Thành phố',
-      'Danh mục',
-      'Địa chỉ',
-      'Vĩ độ',
-      'Kinh độ',
-      'Giá vé (VNĐ)',
-      'Đánh giá TB',
-      'Số đánh giá',
-      'Nổi bật',
-      'Trạng thái',
-      'Phiên bản',
-      'Ảnh đại diện',
-      'Hình ảnh phụ',
+      "Mã ĐĐ",
+      "Tên địa điểm",
+      "Tỉnh / Thành phố",
+      "Danh mục",
+      "Địa chỉ",
+      "Vĩ độ",
+      "Kinh độ",
+      "Giá vé (VNĐ)",
+      "Đánh giá TB",
+      "Số đánh giá",
+      "Nổi bật",
+      "Trạng thái",
+      "Phiên bản",
+      "Ảnh đại diện",
+      "Hình ảnh phụ",
     ];
     const toFullImageUrl = (rawUrl) => {
-      if (!rawUrl) return '';
+      if (!rawUrl) return "";
       if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
-      const normalized = rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`;
+      const normalized = rawUrl.startsWith("/") ? rawUrl : `/${rawUrl}`;
       return `${window.location.origin}${normalized}`;
     };
 
     const rows = exportList.map((d) => {
-      const categories = (d.danh_mucs || []).map((c) => c.ten_danh_muc).filter(Boolean).join('; ');
+      const categories = (d.danh_mucs || [])
+        .map((c) => c.ten_danh_muc)
+        .filter(Boolean)
+        .join("; ");
       const gallery = (d.hinh_anhs || [])
         .map((img) => toFullImageUrl(img.duong_dan))
         .filter(Boolean)
-        .join('; ');
+        .join("; ");
       return [
         escapeCsvCell(`#LOC-${d.id}`),
-        escapeCsvCell(d.ten_dia_diem || ''),
-        escapeCsvCell(d.tinh_thanh?.ten_tinh_thanh || ''),
+        escapeCsvCell(d.ten_dia_diem || ""),
+        escapeCsvCell(d.tinh_thanh?.ten_tinh_thanh || ""),
         escapeCsvCell(categories),
-        escapeCsvCell(d.dia_chi || ''),
-        d.vi_do ?? '',
-        d.kinh_do ?? '',
+        escapeCsvCell(d.dia_chi || ""),
+        d.vi_do ?? "",
+        d.kinh_do ?? "",
         d.gia_tham_quan ?? 0,
         d.diem_danh_gia_tb ?? 0,
         d.so_danh_gia ?? 0,
-        escapeCsvCell(d.noi_bat ? 'Có' : 'Không'),
-        escapeCsvCell(d.trang_thai === 'da_xoa' ? 'Đã xóa' : 'Hiển thị'),
+        escapeCsvCell(d.noi_bat ? "Có" : "Không"),
+        escapeCsvCell(d.trang_thai === "da_xoa" ? "Đã xóa" : "Hiển thị"),
         escapeCsvCell(`v${d.phien_ban || 1}`),
-        escapeCsvCell(toFullImageUrl(d.anh_dai_dien || '')),
+        escapeCsvCell(toFullImageUrl(d.anh_dai_dien || "")),
         escapeCsvCell(gallery),
       ];
     });
 
-    const csv = '\uFEFF' + [headers.map(escapeCsvCell).join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const csv =
+      "\uFEFF" +
+      [
+        headers.map(escapeCsvCell).join(","),
+        ...rows.map((r) => r.join(",")),
+      ].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
+    const a = document.createElement("a");
     a.href = url;
     a.download = `tripmate-dia-diem-${dateTag}.csv`;
     document.body.appendChild(a);
@@ -655,14 +705,18 @@ export default function AdminDestinationsPage() {
     toast.success(`Đã xuất ${exportList.length} địa điểm (.CSV)`);
   };
 
-  const ratedDestinations = destinations.filter((d) => (d.so_danh_gia || 0) > 0);
+  const ratedDestinations = destinations.filter(
+    (d) => (d.so_danh_gia || 0) > 0,
+  );
   const avgRatingPage =
     ratedDestinations.length > 0
       ? (
-          ratedDestinations.reduce((sum, d) => sum + Number(d.diem_danh_gia_tb || 0), 0) /
-          ratedDestinations.length
+          ratedDestinations.reduce(
+            (sum, d) => sum + Number(d.diem_danh_gia_tb || 0),
+            0,
+          ) / ratedDestinations.length
         ).toFixed(2)
-      : '0.0';
+      : "0.0";
 
   return (
     <div className="space-y-6">
@@ -677,7 +731,8 @@ export default function AdminDestinationsPage() {
             Quản lý địa điểm du lịch
           </h1>
           <p className="text-ink-muted text-sm">
-            Quản trị danh sách {pagination.total || destinations.length} địa điểm, điểm tham quan, lưu trú và ẩm thực trên toàn quốc.
+            Quản trị danh sách {pagination.total || destinations.length} địa
+            điểm, điểm tham quan, lưu trú và ẩm thực trên toàn quốc.
           </p>
         </div>
 
@@ -687,9 +742,12 @@ export default function AdminDestinationsPage() {
               <CheckCircle2 className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-xs text-ink-muted leading-tight">Điểm nổi bật</p>
+              <p className="text-xs text-ink-muted leading-tight">
+                Điểm nổi bật
+              </p>
               <p className="text-base font-bold text-ink">
-                {globalStats.total_featured ?? destinations.filter((d) => d.noi_bat).length}
+                {globalStats.total_featured ??
+                  destinations.filter((d) => d.noi_bat).length}
               </p>
             </div>
           </div>
@@ -699,10 +757,14 @@ export default function AdminDestinationsPage() {
               <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
             </div>
             <div>
-              <p className="text-xs text-ink-muted leading-tight">Đánh giá trung bình</p>
+              <p className="text-xs text-ink-muted leading-tight">
+                Đánh giá trung bình
+              </p>
               <p className="text-base font-bold text-ink">
-                {Number(globalStats.avg_rating || 0).toFixed(2)}{' '}
-                <span className="text-xs font-normal text-ink-muted">/ 5.0</span>
+                {Number(globalStats.avg_rating || 0).toFixed(2)}{" "}
+                <span className="text-xs font-normal text-ink-muted">
+                  / 5.0
+                </span>
               </p>
             </div>
           </div>
@@ -726,7 +788,10 @@ export default function AdminDestinationsPage() {
 
       {/* Action Bar & Filter Controls (Stitch UI_27) */}
       <div className="bg-white p-4 rounded-2xl shadow-xs border border-slate-100">
-        <form onSubmit={handleSearchSubmit} className="flex flex-wrap items-center gap-3">
+        <form
+          onSubmit={handleSearchSubmit}
+          className="flex flex-wrap items-center gap-3"
+        >
           {/* Search Input */}
           <div className="relative flex-1 min-w-[230px]">
             <Search className="w-4 h-4 text-ink-muted absolute left-4 top-1/2 -translate-y-1/2" />
@@ -771,7 +836,7 @@ export default function AdminDestinationsPage() {
                 <option key={dm.id} value={dm.id}>
                   {g.ten_nhom} &gt; {dm.ten_danh_muc}
                 </option>
-              ))
+              )),
             )}
           </select>
 
@@ -786,7 +851,7 @@ export default function AdminDestinationsPage() {
           >
             <option value="all">Tất cả trạng thái</option>
             <option value="hien_thi">Đang hiển thị</option>
-            <option value="da_xoa">Thùng rác (Đã xóa mềm)</option>
+            <option value="da_xoa">Thùng rác (Đã xóa)</option>
           </select>
 
           <button
@@ -812,13 +877,19 @@ export default function AdminDestinationsPage() {
         {loading ? (
           <div className="p-12 text-center">
             <RefreshCw className="w-8 h-8 text-brand animate-spin mx-auto mb-3" />
-            <p className="text-ink-muted text-sm">Đang tải danh sách địa điểm du lịch...</p>
+            <p className="text-ink-muted text-sm">
+              Đang tải danh sách địa điểm du lịch...
+            </p>
           </div>
         ) : destinations.length === 0 ? (
           <div className="p-12 text-center text-slate-500">
             <MapPin className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <p className="font-semibold text-slate-700">Chưa tìm thấy địa điểm nào</p>
-            <p className="text-sm text-slate-400 mt-1">Thử thay đổi bộ lọc hoặc thêm địa điểm mới vào hệ thống.</p>
+            <p className="font-semibold text-slate-700">
+              Chưa tìm thấy địa điểm nào
+            </p>
+            <p className="text-sm text-slate-400 mt-1">
+              Thử thay đổi bộ lọc hoặc thêm địa điểm mới vào hệ thống.
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -838,12 +909,12 @@ export default function AdminDestinationsPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
                 {destinations.map((dest) => {
-                  const isDeleted = dest.trang_thai === 'da_xoa';
+                  const isDeleted = dest.trang_thai === "da_xoa";
                   return (
                     <tr
                       key={dest.id}
                       className={`hover:bg-surface transition-colors ${
-                        isDeleted ? 'bg-rose-50/30 text-slate-400' : ''
+                        isDeleted ? "bg-rose-50/30 text-slate-400" : ""
                       }`}
                     >
                       {/* Name & Thumbnail */}
@@ -852,25 +923,32 @@ export default function AdminDestinationsPage() {
                           <img
                             src={
                               dest.anh_dai_dien ||
-                              'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=150'
+                              "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=150"
                             }
                             alt={dest.ten_dia_diem}
                             className="w-14 h-14 rounded-xl object-cover shrink-0 bg-surface-muted shadow-xs"
                             onError={(e) => {
-                              e.target.src = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=150';
+                              e.target.src =
+                                "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=150";
                             }}
                           />
                           <div className="min-w-0">
                             <p
                               className={`text-base font-bold truncate ${
-                                isDeleted ? 'line-through text-slate-500' : 'text-ink'
+                                isDeleted
+                                  ? "line-through text-slate-500"
+                                  : "text-ink"
                               }`}
                               title={dest.ten_dia_diem}
                             >
                               {dest.ten_dia_diem}
                             </p>
-                            <p className="text-xs text-ink-muted truncate mt-0.5" title={dest.dia_chi}>
-                              #LOC-{dest.id} • {dest.dia_chi || 'Chưa cập nhật địa chỉ'}
+                            <p
+                              className="text-xs text-ink-muted truncate mt-0.5"
+                              title={dest.dia_chi}
+                            >
+                              #LOC-{dest.id} •{" "}
+                              {dest.dia_chi || "Chưa cập nhật địa chỉ"}
                             </p>
                           </div>
                         </div>
@@ -880,7 +958,9 @@ export default function AdminDestinationsPage() {
                       <td className="py-4 px-4 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-muted text-ink-muted text-xs font-semibold">
                           <MapPin className="w-3 h-3 text-brand" />
-                          <span>{dest.tinh_thanh?.ten_tinh_thanh || '---'}</span>
+                          <span>
+                            {dest.tinh_thanh?.ten_tinh_thanh || "---"}
+                          </span>
                         </span>
                       </td>
 
@@ -893,15 +973,17 @@ export default function AdminDestinationsPage() {
                                 key={dm.id}
                                 className={`px-2.5 py-0.5 text-xs rounded-full font-semibold ${
                                   idx % 2 === 0
-                                    ? 'bg-surface-tint text-ink'
-                                    : 'bg-[#5cb2a9]/30 text-[#00423d]'
+                                    ? "bg-surface-tint text-ink"
+                                    : "bg-[#5cb2a9]/30 text-[#00423d]"
                                 }`}
                               >
                                 {dm.ten_danh_muc}
                               </span>
                             ))
                           ) : (
-                            <span className="text-xs text-slate-400 italic">Chưa gắn danh mục</span>
+                            <span className="text-xs text-slate-400 italic">
+                              Chưa gắn danh mục
+                            </span>
                           )}
                         </div>
                       </td>
@@ -910,8 +992,8 @@ export default function AdminDestinationsPage() {
                       <td className="py-4 px-4 whitespace-nowrap">
                         <span className="inline-flex px-3 py-1 rounded-full bg-surface-tint text-brand text-xs font-bold">
                           {dest.gia_tham_quan > 0
-                            ? `${Number(dest.gia_tham_quan).toLocaleString('vi-VN')} đ`
-                            : 'Miễn phí'}
+                            ? `${Number(dest.gia_tham_quan).toLocaleString("vi-VN")} đ`
+                            : "Miễn phí"}
                         </span>
                       </td>
 
@@ -920,10 +1002,12 @@ export default function AdminDestinationsPage() {
                         <div className="inline-flex items-center gap-1.5">
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-xs font-bold">
                             <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
-                            <span>{Number(dest.diem_danh_gia_tb || 0).toFixed(1)}</span>
+                            <span>
+                              {Number(dest.diem_danh_gia_tb || 0).toFixed(1)}
+                            </span>
                           </span>
                           <span className="text-xs text-ink-muted">
-                            ({(dest.so_danh_gia || 0).toLocaleString('vi-VN')})
+                            ({(dest.so_danh_gia || 0).toLocaleString("vi-VN")})
                           </span>
                         </div>
                       </td>
@@ -934,14 +1018,18 @@ export default function AdminDestinationsPage() {
                           type="button"
                           onClick={() => handleToggleFeatured(dest)}
                           disabled={isDeleted}
-                          title={dest.noi_bat ? 'Bỏ cờ nổi bật' : 'Đặt làm nổi bật'}
+                          title={
+                            dest.noi_bat ? "Bỏ cờ nổi bật" : "Đặt làm nổi bật"
+                          }
                           className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer disabled:opacity-40 ${
-                            dest.noi_bat ? 'bg-brand-light' : 'bg-slate-200'
+                            dest.noi_bat ? "bg-brand-light" : "bg-slate-200"
                           }`}
                         >
                           <span
                             className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition-transform ${
-                              dest.noi_bat ? 'translate-x-5.5' : 'translate-x-0.5'
+                              dest.noi_bat
+                                ? "translate-x-5.5"
+                                : "translate-x-0.5"
                             }`}
                           />
                         </button>
@@ -951,7 +1039,7 @@ export default function AdminDestinationsPage() {
                       <td className="py-4 px-4 text-center whitespace-nowrap">
                         {isDeleted ? (
                           <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">
-                            Đã xóa mềm
+                            Đã xóa
                           </span>
                         ) : (
                           <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">
@@ -989,7 +1077,7 @@ export default function AdminDestinationsPage() {
                               </button>
                               <button
                                 onClick={() => setDeleteTarget(dest)}
-                                title="Xóa mềm vào thùng rác"
+                                title="xóa vào thùng rác"
                                 className="w-9 h-9 rounded-full bg-surface-muted text-slate-600 hover:bg-rose-600 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -1010,8 +1098,8 @@ export default function AdminDestinationsPage() {
         {pagination.totalPages > 1 && (
           <div className="flex items-center justify-between px-6 py-4 bg-surface border-t border-slate-100 text-sm">
             <span className="text-ink-muted">
-              Hiển thị {(pagination.page - 1) * 10 + 1} -{' '}
-              {Math.min(pagination.page * 10, pagination.total)} trong tổng số{' '}
+              Hiển thị {(pagination.page - 1) * 10 + 1} -{" "}
+              {Math.min(pagination.page * 10, pagination.total)} trong tổng số{" "}
               <strong className="text-ink">{pagination.total}</strong> địa điểm
             </span>
             <div className="flex items-center gap-2">
@@ -1027,7 +1115,9 @@ export default function AdminDestinationsPage() {
               </span>
               <button
                 disabled={page >= pagination.totalPages}
-                onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+                onClick={() =>
+                  setPage((p) => Math.min(pagination.totalPages, p + 1))
+                }
                 className="px-3.5 py-1.5 bg-white border border-slate-200 rounded-full text-ink-muted hover:text-brand disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
               >
                 Trang sau
@@ -1044,9 +1134,12 @@ export default function AdminDestinationsPage() {
             <Download className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-sm font-bold text-ink">Xuất dữ liệu địa điểm (.CSV / .JSON)</p>
+            <p className="text-sm font-bold text-ink">
+              Xuất dữ liệu địa điểm (.CSV / .JSON)
+            </p>
             <p className="text-xs text-ink-muted">
-              Tải xuống toàn bộ danh sách địa điểm theo bộ lọc (kèm danh mục, tọa độ, hình ảnh) để báo cáo hoặc sao lưu.
+              Tải xuống toàn bộ danh sách địa điểm theo bộ lọc (kèm danh mục,
+              tọa độ, hình ảnh) để báo cáo hoặc sao lưu.
             </p>
           </div>
         </div>
@@ -1068,14 +1161,14 @@ export default function AdminDestinationsPage() {
           </button>
           <button
             type="button"
-            onClick={() => handleExportDestinations('csv')}
+            onClick={() => handleExportDestinations("csv")}
             className="px-4 py-2 rounded-full bg-surface-soft hover:bg-surface-muted text-brand text-xs font-bold transition cursor-pointer"
           >
             Xuất .CSV
           </button>
           <button
             type="button"
-            onClick={() => handleExportDestinations('json')}
+            onClick={() => handleExportDestinations("json")}
             className="px-4 py-2 rounded-full bg-surface-soft hover:bg-surface-muted text-ink text-xs font-bold transition cursor-pointer"
           >
             Xuất .JSON
@@ -1096,12 +1189,12 @@ export default function AdminDestinationsPage() {
                   <h3 className="text-lg font-bold text-ink">
                     {isEditing
                       ? `Chỉnh sửa địa điểm: ${formData.ten_dia_diem}`
-                      : 'Thêm địa điểm du lịch mới'}
+                      : "Thêm địa điểm du lịch mới"}
                   </h3>
                   <p className="text-xs text-ink-muted">
                     {isEditing
                       ? `Mã định danh #LOC-${formData.id} • Phiên bản v${formData.phien_ban}`
-                      : 'Điền đầy đủ thông tin để đưa địa điểm vào hệ thống TripMate'}
+                      : "Điền đầy đủ thông tin để đưa địa điểm vào hệ thống TripMate"}
                   </p>
                 </div>
               </div>
@@ -1118,7 +1211,9 @@ export default function AdminDestinationsPage() {
               <div className="mx-6 mt-5 p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-start gap-3">
                 <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                 <div className="text-sm text-amber-800">
-                  <p className="font-bold">Dữ liệu vừa được cập nhật bởi phiên khác:</p>
+                  <p className="font-bold">
+                    Dữ liệu vừa được cập nhật bởi phiên khác:
+                  </p>
                   <p className="mt-1">{conflictError}</p>
                   <button
                     type="button"
@@ -1134,14 +1229,18 @@ export default function AdminDestinationsPage() {
               </div>
             )}
 
-            <form onSubmit={handleSaveDestination} className="p-6 space-y-6 max-h-[78vh] overflow-y-auto">
+            <form
+              onSubmit={handleSaveDestination}
+              className="p-6 space-y-6 max-h-[78vh] overflow-y-auto"
+            >
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* Column 1 (7 cols): Basic Info, Description, Address & GPS, Ticket Price */}
                 <div className="lg:col-span-7 space-y-5">
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="text-sm font-semibold text-ink">
-                        Tên địa điểm du lịch <span className="text-danger">*</span>
+                        Tên địa điểm du lịch{" "}
+                        <span className="text-danger">*</span>
                       </label>
                       <span className="text-[11px] font-medium text-ink-muted">
                         {formData.ten_dia_diem.length}/100 ký tự
@@ -1153,22 +1252,34 @@ export default function AdminDestinationsPage() {
                       maxLength={100}
                       placeholder="Nhập tên địa điểm"
                       value={formData.ten_dia_diem}
-                      onChange={(e) => setFormData({ ...formData, ten_dia_diem: e.target.value })}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          ten_dia_diem: e.target.value,
+                        })
+                      }
                       className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand shadow-2xs"
                     />
                     <p className="text-[11px] text-ink-muted mt-1">
-                      Tên xuất hiện trên cổng TripMate, kết quả tìm kiếm và lịch trình thông minh AI gợi ý.
+                      Tên xuất hiện trên cổng TripMate, kết quả tìm kiếm và lịch
+                      trình thông minh AI gợi ý.
                     </p>
                   </div>
 
                   <div>
                     <label className="block text-sm font-semibold text-ink mb-1.5">
-                      Tỉnh / Thành phố trực thuộc <span className="text-danger">*</span>
+                      Tỉnh / Thành phố trực thuộc{" "}
+                      <span className="text-danger">*</span>
                     </label>
                     <select
                       required
                       value={formData.tinh_thanh_id}
-                      onChange={(e) => setFormData({ ...formData, tinh_thanh_id: e.target.value })}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          tinh_thanh_id: e.target.value,
+                        })
+                      }
                       className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand shadow-2xs"
                     >
                       <option value="">-- Chọn Tỉnh / Thành phố --</option>
@@ -1188,7 +1299,9 @@ export default function AdminDestinationsPage() {
                       rows="2"
                       placeholder="Nhập mô tả ngắn..."
                       value={formData.mo_ta_ngan}
-                      onChange={(e) => setFormData({ ...formData, mo_ta_ngan: e.target.value })}
+                      onChange={(e) =>
+                        setFormData({ ...formData, mo_ta_ngan: e.target.value })
+                      }
                       className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand shadow-2xs"
                     />
                   </div>
@@ -1199,14 +1312,19 @@ export default function AdminDestinationsPage() {
                         Mô tả chi tiết &amp; Giới thiệu văn hóa
                       </label>
                       <span className="text-[11px] font-medium text-ink-muted">
-                        {(formData.mo_ta_chi_tiet || '').length} ký tự
+                        {(formData.mo_ta_chi_tiet || "").length} ký tự
                       </span>
                     </div>
                     <textarea
                       rows="4"
                       placeholder="Nhập mô tả chi tiết..."
                       value={formData.mo_ta_chi_tiet}
-                      onChange={(e) => setFormData({ ...formData, mo_ta_chi_tiet: e.target.value })}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          mo_ta_chi_tiet: e.target.value,
+                        })
+                      }
                       className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand shadow-2xs"
                     />
                   </div>
@@ -1228,7 +1346,9 @@ export default function AdminDestinationsPage() {
                       type="text"
                       placeholder="Nhập địa chỉ chi tiết"
                       value={formData.dia_chi}
-                      onChange={(e) => setFormData({ ...formData, dia_chi: e.target.value })}
+                      onChange={(e) =>
+                        setFormData({ ...formData, dia_chi: e.target.value })
+                      }
                       className="w-full px-3.5 py-2 bg-white rounded-xl text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 shadow-2xs"
                     />
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
@@ -1238,7 +1358,9 @@ export default function AdminDestinationsPage() {
                           step="any"
                           placeholder="Vĩ độ"
                           value={formData.vi_do}
-                          onChange={(e) => setFormData({ ...formData, vi_do: e.target.value })}
+                          onChange={(e) =>
+                            setFormData({ ...formData, vi_do: e.target.value })
+                          }
                           className="w-full px-3.5 py-2 bg-white rounded-xl text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 shadow-2xs"
                         />
                       </div>
@@ -1248,7 +1370,12 @@ export default function AdminDestinationsPage() {
                           step="any"
                           placeholder="Kinh độ"
                           value={formData.kinh_do}
-                          onChange={(e) => setFormData({ ...formData, kinh_do: e.target.value })}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              kinh_do: e.target.value,
+                            })
+                          }
                           className="w-full px-3.5 py-2 bg-white rounded-xl text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 shadow-2xs"
                         />
                       </div>
@@ -1266,12 +1393,15 @@ export default function AdminDestinationsPage() {
 
                     {Number.isFinite(Number(formData.vi_do)) &&
                       Number.isFinite(Number(formData.kinh_do)) &&
-                      formData.vi_do !== '' &&
-                      formData.kinh_do !== '' && (
+                      formData.vi_do !== "" &&
+                      formData.kinh_do !== "" && (
                         <div className="h-32 rounded-xl overflow-hidden border border-slate-200/80 z-0">
                           <MapContainer
                             key={`${formData.vi_do}-${formData.kinh_do}`}
-                            center={[Number(formData.vi_do), Number(formData.kinh_do)]}
+                            center={[
+                              Number(formData.vi_do),
+                              Number(formData.kinh_do),
+                            ]}
                             zoom={13}
                             scrollWheelZoom={false}
                             dragging={false}
@@ -1280,7 +1410,10 @@ export default function AdminDestinationsPage() {
                           >
                             <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
                             <Marker
-                              position={[Number(formData.vi_do), Number(formData.kinh_do)]}
+                              position={[
+                                Number(formData.vi_do),
+                                Number(formData.kinh_do),
+                              ]}
                               icon={mapPinIcon}
                             />
                           </MapContainer>
@@ -1301,7 +1434,12 @@ export default function AdminDestinationsPage() {
                           step="1000"
                           placeholder="Nhập giá vé"
                           value={formData.gia_tham_quan}
-                          onChange={(e) => setFormData({ ...formData, gia_tham_quan: e.target.value })}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              gia_tham_quan: e.target.value,
+                            })
+                          }
                           className="w-full pl-3.5 pr-12 py-2 bg-white rounded-xl text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 shadow-2xs"
                         />
                         <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-ink-muted">
@@ -1315,7 +1453,9 @@ export default function AdminDestinationsPage() {
                           onChange={(e) =>
                             setFormData({
                               ...formData,
-                              gia_tham_quan: e.target.checked ? 0 : formData.gia_tham_quan || 50000,
+                              gia_tham_quan: e.target.checked
+                                ? 0
+                                : formData.gia_tham_quan || 50000,
                             })
                           }
                           className="w-4 h-4 rounded accent-brand"
@@ -1336,7 +1476,10 @@ export default function AdminDestinationsPage() {
                         placeholder="Nhập thời điểm tham quan lý tưởng"
                         value={formData.thoi_diem_ly_tuong}
                         onChange={(e) =>
-                          setFormData({ ...formData, thoi_diem_ly_tuong: e.target.value })
+                          setFormData({
+                            ...formData,
+                            thoi_diem_ly_tuong: e.target.value,
+                          })
                         }
                         className="w-full px-3.5 py-2 bg-white rounded-xl text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 shadow-2xs"
                       />
@@ -1350,7 +1493,10 @@ export default function AdminDestinationsPage() {
                         placeholder="Mỗi dòng là 1 trải nghiệm nổi bật..."
                         value={formData.trai_nghiem_noi_bat}
                         onChange={(e) =>
-                          setFormData({ ...formData, trai_nghiem_noi_bat: e.target.value })
+                          setFormData({
+                            ...formData,
+                            trai_nghiem_noi_bat: e.target.value,
+                          })
                         }
                         className="w-full px-3.5 py-2 bg-white rounded-xl text-xs text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 shadow-2xs"
                       />
@@ -1363,7 +1509,9 @@ export default function AdminDestinationsPage() {
                   {/* Categories Multi-select */}
                   <div className="bg-surface border border-slate-100 rounded-2xl p-4 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-semibold text-ink">Phân loại danh mục</span>
+                      <span className="text-sm font-semibold text-ink">
+                        Phân loại danh mục
+                      </span>
                       <span className="text-xs font-semibold text-brand">
                         Đã chọn: {formData.danh_muc_ids.length} thẻ
                       </span>
@@ -1371,10 +1519,14 @@ export default function AdminDestinationsPage() {
                     <div className="max-h-56 overflow-y-auto space-y-3 pr-1">
                       {categoryTree.map((g) => (
                         <div key={g.id} className="space-y-1.5">
-                          <p className="text-xs font-bold text-ink-muted uppercase">{g.ten_nhom}</p>
+                          <p className="text-xs font-bold text-ink-muted uppercase">
+                            {g.ten_nhom}
+                          </p>
                           <div className="flex flex-wrap gap-1.5">
                             {g.danh_mucs.map((dm) => {
-                              const checked = formData.danh_muc_ids.includes(dm.id);
+                              const checked = formData.danh_muc_ids.includes(
+                                dm.id,
+                              );
                               return (
                                 <button
                                   key={dm.id}
@@ -1383,17 +1535,19 @@ export default function AdminDestinationsPage() {
                                     setFormData((prev) => ({
                                       ...prev,
                                       danh_muc_ids: checked
-                                        ? prev.danh_muc_ids.filter((id) => id !== dm.id)
+                                        ? prev.danh_muc_ids.filter(
+                                            (id) => id !== dm.id,
+                                          )
                                         : [...prev.danh_muc_ids, dm.id],
                                     }));
                                   }}
                                   className={`px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
                                     checked
-                                      ? 'bg-brand-light text-[#00423b] shadow-2xs'
-                                      : 'bg-white border border-slate-200 text-ink-muted hover:border-brand'
+                                      ? "bg-brand-light text-[#00423b] shadow-2xs"
+                                      : "bg-white border border-slate-200 text-ink-muted hover:border-brand"
                                   }`}
                                 >
-                                  {checked ? '✓ ' : ''}
+                                  {checked ? "✓ " : ""}
                                   {dm.ten_danh_muc}
                                 </button>
                               );
@@ -1425,13 +1579,13 @@ export default function AdminDestinationsPage() {
                       onDrop={handleDropImages}
                       className={`rounded-2xl border-2 border-dashed p-5 text-center transition ${
                         isDraggingImg
-                          ? 'border-brand bg-surface-tint/60'
-                          : 'border-slate-200 bg-surface-soft/60'
+                          ? "border-brand bg-surface-tint/60"
+                          : "border-slate-200 bg-surface-soft/60"
                       }`}
                     >
                       <Upload className="w-6 h-6 text-brand mx-auto mb-1.5" />
                       <p className="text-xs font-semibold text-ink">
-                        Kéo và thả ảnh tại đây, hoặc{' '}
+                        Kéo và thả ảnh tại đây, hoặc{" "}
                         <label className="text-brand underline cursor-pointer">
                           chọn từ thiết bị
                           <input
@@ -1448,7 +1602,8 @@ export default function AdminDestinationsPage() {
                     </div>
 
                     {/* Thumbnail Preview Strip */}
-                    {(formData.anh_dai_dien || formData.hinh_anh_phu.length > 0) && (
+                    {(formData.anh_dai_dien ||
+                      formData.hinh_anh_phu.length > 0) && (
                       <div className="grid grid-cols-3 gap-2">
                         {formData.anh_dai_dien && (
                           <div className="relative h-20 rounded-xl overflow-hidden border-2 border-brand">
@@ -1464,7 +1619,10 @@ export default function AdminDestinationsPage() {
                         )}
                         {formData.hinh_anh_phu.map((img, idx) =>
                           img.duong_dan ? (
-                            <div key={idx} className="relative h-20 rounded-xl overflow-hidden border border-slate-200">
+                            <div
+                              key={idx}
+                              className="relative h-20 rounded-xl overflow-hidden border border-slate-200"
+                            >
                               <img
                                 src={img.duong_dan}
                                 alt={img.mo_ta || `Ảnh ${idx + 1}`}
@@ -1475,7 +1633,9 @@ export default function AdminDestinationsPage() {
                                 onClick={() =>
                                   setFormData((prev) => ({
                                     ...prev,
-                                    hinh_anh_phu: prev.hinh_anh_phu.filter((_, i) => i !== idx),
+                                    hinh_anh_phu: prev.hinh_anh_phu.filter(
+                                      (_, i) => i !== idx,
+                                    ),
                                   }))
                                 }
                                 className="absolute top-1 right-1 w-5 h-5 rounded-full bg-slate-900/70 text-white flex items-center justify-center text-[10px] cursor-pointer"
@@ -1483,7 +1643,7 @@ export default function AdminDestinationsPage() {
                                 <X className="w-3 h-3" />
                               </button>
                             </div>
-                          ) : null
+                          ) : null,
                         )}
                       </div>
                     )}
@@ -1493,13 +1653,21 @@ export default function AdminDestinationsPage() {
                         type="url"
                         placeholder="Dán đường dẫn ảnh đại diện (URL)"
                         value={formData.anh_dai_dien}
-                        onChange={(e) => setFormData({ ...formData, anh_dai_dien: e.target.value })}
+                        onChange={(e) =>
+                          setFormData({
+                            ...formData,
+                            anh_dai_dien: e.target.value,
+                          })
+                        }
                         className="flex-1 px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs text-ink focus:outline-none focus:ring-2 focus:ring-brand/20"
                       />
                       <label className="flex items-center justify-center gap-1.5 px-3.5 py-2 bg-surface-muted hover:bg-brand text-brand hover:text-white rounded-xl text-xs font-semibold cursor-pointer transition-colors shrink-0">
                         <Plus className="w-3.5 h-3.5" />
                         <span>
-                          Thêm ảnh ({(formData.anh_dai_dien ? 1 : 0) + formData.hinh_anh_phu.length}/10)
+                          Thêm ảnh (
+                          {(formData.anh_dai_dien ? 1 : 0) +
+                            formData.hinh_anh_phu.length}
+                          /10)
                         </span>
                         <input
                           type="file"
@@ -1508,7 +1676,7 @@ export default function AdminDestinationsPage() {
                           onChange={async (e) => {
                             const f = e.target.files?.[0];
                             await uploadSingleImage(f, true);
-                            e.target.value = '';
+                            e.target.value = "";
                           }}
                         />
                       </label>
@@ -1519,14 +1687,18 @@ export default function AdminDestinationsPage() {
                   <div className="bg-surface border border-slate-100 rounded-2xl p-4 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-semibold text-ink">
-                        Chú thích &amp; URL ảnh phụ ({formData.hinh_anh_phu.length})
+                        Chú thích &amp; URL ảnh phụ (
+                        {formData.hinh_anh_phu.length})
                       </span>
                       <button
                         type="button"
                         onClick={() =>
                           setFormData((prev) => ({
                             ...prev,
-                            hinh_anh_phu: [...prev.hinh_anh_phu, { duong_dan: '', mo_ta: '' }],
+                            hinh_anh_phu: [
+                              ...prev.hinh_anh_phu,
+                              { duong_dan: "", mo_ta: "" },
+                            ],
                           }))
                         }
                         className="px-2.5 py-1 rounded-lg bg-surface-muted hover:bg-brand text-brand hover:text-white text-xs font-semibold transition cursor-pointer"
@@ -1537,7 +1709,8 @@ export default function AdminDestinationsPage() {
 
                     {formData.hinh_anh_phu.length === 0 ? (
                       <p className="text-xs text-ink-muted">
-                        Chưa có ảnh phụ. Bấm &ldquo;+ Thêm ảnh&rdquo; để thêm ảnh và chú thích hiển thị trên gallery.
+                        Chưa có ảnh phụ. Bấm &ldquo;+ Thêm ảnh&rdquo; để thêm
+                        ảnh và chú thích hiển thị trên gallery.
                       </p>
                     ) : (
                       <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
@@ -1553,8 +1726,14 @@ export default function AdminDestinationsPage() {
                                 value={item.duong_dan}
                                 onChange={(e) => {
                                   const next = [...formData.hinh_anh_phu];
-                                  next[idx] = { ...next[idx], duong_dan: e.target.value };
-                                  setFormData({ ...formData, hinh_anh_phu: next });
+                                  next[idx] = {
+                                    ...next[idx],
+                                    duong_dan: e.target.value,
+                                  };
+                                  setFormData({
+                                    ...formData,
+                                    hinh_anh_phu: next,
+                                  });
                                 }}
                                 className="flex-1 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-ink focus:outline-none focus:ring-2 focus:ring-brand/20"
                               />
@@ -1563,7 +1742,9 @@ export default function AdminDestinationsPage() {
                                 onClick={() =>
                                   setFormData((prev) => ({
                                     ...prev,
-                                    hinh_anh_phu: prev.hinh_anh_phu.filter((_, i) => i !== idx),
+                                    hinh_anh_phu: prev.hinh_anh_phu.filter(
+                                      (_, i) => i !== idx,
+                                    ),
                                   }))
                                 }
                                 className="px-2 py-1.5 rounded-lg text-danger hover:bg-red-50 text-xs font-semibold cursor-pointer"
@@ -1574,11 +1755,17 @@ export default function AdminDestinationsPage() {
                             <input
                               type="text"
                               placeholder="Nhập mô tả ngắn hiển thị trên ảnh"
-                              value={item.mo_ta || ''}
+                              value={item.mo_ta || ""}
                               onChange={(e) => {
                                 const next = [...formData.hinh_anh_phu];
-                                next[idx] = { ...next[idx], mo_ta: e.target.value };
-                                setFormData({ ...formData, hinh_anh_phu: next });
+                                next[idx] = {
+                                  ...next[idx],
+                                  mo_ta: e.target.value,
+                                };
+                                setFormData({
+                                  ...formData,
+                                  hinh_anh_phu: next,
+                                });
                               }}
                               className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-ink focus:outline-none focus:ring-2 focus:ring-brand/20"
                             />
@@ -1605,14 +1792,18 @@ export default function AdminDestinationsPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setFormData({ ...formData, noi_bat: !formData.noi_bat })}
+                      onClick={() =>
+                        setFormData({ ...formData, noi_bat: !formData.noi_bat })
+                      }
                       className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                        formData.noi_bat ? 'bg-brand' : 'bg-slate-300'
+                        formData.noi_bat ? "bg-brand" : "bg-slate-300"
                       }`}
                     >
                       <span
                         className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition-transform ${
-                          formData.noi_bat ? 'translate-x-5.5' : 'translate-x-0.5'
+                          formData.noi_bat
+                            ? "translate-x-5.5"
+                            : "translate-x-0.5"
                         }`}
                       />
                     </button>
@@ -1624,7 +1815,9 @@ export default function AdminDestinationsPage() {
               <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-muted">
                   <ShieldCheck className="w-4 h-4 text-brand" />
-                  <span>Dữ liệu tuân thủ quy chuẩn biên tập bản đồ du lịch TripMate.</span>
+                  <span>
+                    Dữ liệu tuân thủ quy chuẩn biên tập bản đồ du lịch TripMate.
+                  </span>
                 </span>
                 <div className="flex items-center gap-3 ml-auto">
                   <button
@@ -1639,8 +1832,10 @@ export default function AdminDestinationsPage() {
                     disabled={actionLoading}
                     className="px-6 py-2.5 bg-brand hover:bg-brand-hover text-white font-semibold rounded-full text-sm shadow-sm transition-all disabled:opacity-50 flex items-center gap-2 cursor-pointer"
                   >
-                    {actionLoading && <RefreshCw className="w-4 h-4 animate-spin" />}
-                    <span>{isEditing ? 'Lưu thay đổi' : 'Tạo địa điểm'}</span>
+                    {actionLoading && (
+                      <RefreshCw className="w-4 h-4 animate-spin" />
+                    )}
+                    <span>{isEditing ? "Lưu thay đổi" : "Tạo địa điểm"}</span>
                   </button>
                 </div>
               </div>
@@ -1655,9 +1850,12 @@ export default function AdminDestinationsPage() {
           <div className="bg-white rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-100">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
               <div>
-                <h4 className="text-base font-bold text-ink">Chọn vị trí địa điểm trên bản đồ</h4>
+                <h4 className="text-base font-bold text-ink">
+                  Chọn vị trí địa điểm trên bản đồ
+                </h4>
                 <p className="text-xs text-ink-muted">
-                  Nhấn vào bất kỳ điểm nào trên bản đồ để cập nhật Vĩ độ &amp; Kinh độ.
+                  Nhấn vào bất kỳ điểm nào trên bản đồ để cập nhật Vĩ độ &amp;
+                  Kinh độ.
                 </p>
               </div>
               <button
@@ -1687,9 +1885,12 @@ export default function AdminDestinationsPage() {
                     }));
                   }}
                 />
-                {formData.vi_do !== '' && formData.kinh_do !== '' && (
+                {formData.vi_do !== "" && formData.kinh_do !== "" && (
                   <Marker
-                    position={[Number(formData.vi_do), Number(formData.kinh_do)]}
+                    position={[
+                      Number(formData.vi_do),
+                      Number(formData.kinh_do),
+                    ]}
                     icon={mapPinIcon}
                   />
                 )}
@@ -1697,8 +1898,10 @@ export default function AdminDestinationsPage() {
             </div>
             <div className="px-5 py-3.5 border-t border-slate-100 flex items-center justify-between gap-3 bg-surface">
               <span className="text-xs font-mono text-ink-muted">
-                Vĩ độ: <strong className="text-ink">{formData.vi_do || '--'}</strong> • Kinh độ:{' '}
-                <strong className="text-ink">{formData.kinh_do || '--'}</strong>
+                Vĩ độ:{" "}
+                <strong className="text-ink">{formData.vi_do || "--"}</strong> •
+                Kinh độ:{" "}
+                <strong className="text-ink">{formData.kinh_do || "--"}</strong>
               </span>
               <button
                 type="button"
@@ -1712,7 +1915,7 @@ export default function AdminDestinationsPage() {
         </div>
       )}
 
-      {/* Modal Xác nhận Xóa Mềm */}
+      {/* Modal Xác nhận xóa */}
       {deleteTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 border border-slate-200 shadow-2xl animate-fadeIn space-y-4">
@@ -1720,13 +1923,19 @@ export default function AdminDestinationsPage() {
               <Trash2 className="w-6 h-6" />
             </div>
             <div className="text-center">
-              <h3 className="text-lg font-bold text-slate-900">Xác nhận Xóa mềm Địa điểm</h3>
+              <h3 className="text-lg font-bold text-slate-900">
+                Xác nhận xóa Địa điểm
+              </h3>
               <p className="text-sm text-slate-500 mt-1">
-                Bạn có chắc chắn muốn chuyển địa điểm{' '}
-                <strong className="text-slate-800">"{deleteTarget.ten_dia_diem}"</strong> vào thùng rác?
+                Bạn có chắc chắn muốn chuyển địa điểm{" "}
+                <strong className="text-slate-800">
+                  "{deleteTarget.ten_dia_diem}"
+                </strong>{" "}
+                vào thùng rác?
               </p>
               <p className="text-xs text-slate-400 mt-2">
-                Địa điểm sẽ được ẩn khỏi người dùng nhưng dữ liệu lịch trình cũ vẫn được bảo toàn nguyên vẹn.
+                Địa điểm sẽ được ẩn khỏi người dùng nhưng dữ liệu lịch trình cũ
+                vẫn được bảo toàn nguyên vẹn.
               </p>
             </div>
             <div className="flex gap-3 pt-2">
@@ -1743,7 +1952,7 @@ export default function AdminDestinationsPage() {
                 onClick={handleConfirmDelete}
                 className="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl text-sm shadow-sm transition-colors disabled:opacity-50"
               >
-                {actionLoading ? 'Đang xóa...' : 'Đồng ý xóa mềm'}
+                {actionLoading ? "Đang xóa..." : "Đồng ý xóa"}
               </button>
             </div>
           </div>
@@ -1759,9 +1968,12 @@ export default function AdminDestinationsPage() {
                   <Upload className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-ink">Nhập hàng loạt địa điểm từ Excel (.XLSX / .CSV / .JSON)</h3>
+                  <h3 className="text-lg font-bold text-ink">
+                    Nhập hàng loạt địa điểm từ Excel (.XLSX / .CSV / .JSON)
+                  </h3>
                   <p className="text-xs text-ink-muted">
-                    Tải file Excel mẫu .XLSX (có sẵn Dropdown Tỉnh &amp; Nổi bật + Sheet Tham khảo), điền dữ liệu rồi tải lên.
+                    Tải file Excel mẫu .XLSX (có sẵn Dropdown Tỉnh &amp; Nổi bật
+                    + Sheet Tham khảo), điền dữ liệu rồi tải lên.
                   </p>
                 </div>
               </div>
@@ -1793,7 +2005,11 @@ export default function AdminDestinationsPage() {
 
                     <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold transition cursor-pointer">
                       <Upload className="w-3.5 h-3.5" />
-                      <span>{importFileName ? 'Chọn file khác' : 'Chọn file tải lên'}</span>
+                      <span>
+                        {importFileName
+                          ? "Chọn file khác"
+                          : "Chọn file tải lên"}
+                      </span>
                       <input
                         type="file"
                         accept=".xlsx,.xls,.csv,.json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/json"
@@ -1804,7 +2020,9 @@ export default function AdminDestinationsPage() {
                   </div>
                   {importFileName && (
                     <p className="text-xs text-ink-muted truncate">
-                      File đã chọn: <strong className="text-ink">{importFileName}</strong> ({importItems.length} dòng)
+                      File đã chọn:{" "}
+                      <strong className="text-ink">{importFileName}</strong> (
+                      {importItems.length} dòng)
                     </p>
                   )}
                 </div>
@@ -1818,8 +2036,8 @@ export default function AdminDestinationsPage() {
                       <input
                         type="radio"
                         name="importMode"
-                        checked={importMode === 'skip'}
-                        onChange={() => handleImportModeChange('skip')}
+                        checked={importMode === "skip"}
+                        onChange={() => handleImportModeChange("skip")}
                         className="accent-brand"
                       />
                       <span>Bỏ qua dòng đã tồn tại (chỉ thêm mới)</span>
@@ -1828,11 +2046,13 @@ export default function AdminDestinationsPage() {
                       <input
                         type="radio"
                         name="importMode"
-                        checked={importMode === 'update'}
-                        onChange={() => handleImportModeChange('update')}
+                        checked={importMode === "update"}
+                        onChange={() => handleImportModeChange("update")}
                         className="accent-brand"
                       />
-                      <span>Cập nhật đè thông tin &amp; hình ảnh nếu đã tồn tại</span>
+                      <span>
+                        Cập nhật đè thông tin &amp; hình ảnh nếu đã tồn tại
+                      </span>
                     </label>
                   </div>
                 </div>
@@ -1870,40 +2090,56 @@ export default function AdminDestinationsPage() {
                       <thead className="bg-surface-soft text-ink-muted sticky top-0">
                         <tr>
                           <th className="py-2.5 px-3 font-semibold">Dòng</th>
-                          <th className="py-2.5 px-3 font-semibold">Tên địa điểm</th>
-                          <th className="py-2.5 px-3 font-semibold">Tỉnh / Thành</th>
-                          <th className="py-2.5 px-3 font-semibold">Trạng thái</th>
-                          <th className="py-2.5 px-3 font-semibold">Chi tiết</th>
+                          <th className="py-2.5 px-3 font-semibold">
+                            Tên địa điểm
+                          </th>
+                          <th className="py-2.5 px-3 font-semibold">
+                            Tỉnh / Thành
+                          </th>
+                          <th className="py-2.5 px-3 font-semibold">
+                            Trạng thái
+                          </th>
+                          <th className="py-2.5 px-3 font-semibold">
+                            Chi tiết
+                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {importPreview.rows.map((r, i) => (
                           <tr key={i} className="hover:bg-slate-50/70">
-                            <td className="py-2 px-3 text-ink-muted">#{r.rowNumber}</td>
-                            <td className="py-2 px-3 font-semibold text-ink">{r.ten_dia_diem}</td>
-                            <td className="py-2 px-3 text-ink-muted">{r.tinh_thanh || '—'}</td>
+                            <td className="py-2 px-3 text-ink-muted">
+                              #{r.rowNumber}
+                            </td>
+                            <td className="py-2 px-3 font-semibold text-ink">
+                              {r.ten_dia_diem}
+                            </td>
+                            <td className="py-2 px-3 text-ink-muted">
+                              {r.tinh_thanh || "—"}
+                            </td>
                             <td className="py-2 px-3">
                               <span
                                 className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                                  r.status === 'create'
-                                    ? 'bg-emerald-50 text-emerald-700'
-                                    : r.status === 'update'
-                                    ? 'bg-sky-50 text-sky-700'
-                                    : r.status === 'skip'
-                                    ? 'bg-amber-50 text-amber-700'
-                                    : 'bg-rose-50 text-rose-700'
+                                  r.status === "create"
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : r.status === "update"
+                                      ? "bg-sky-50 text-sky-700"
+                                      : r.status === "skip"
+                                        ? "bg-amber-50 text-amber-700"
+                                        : "bg-rose-50 text-rose-700"
                                 }`}
                               >
-                                {r.status === 'create'
-                                  ? 'Thêm mới'
-                                  : r.status === 'update'
-                                  ? 'Cập nhật'
-                                  : r.status === 'skip'
-                                  ? 'Bỏ qua'
-                                  : 'Lỗi'}
+                                {r.status === "create"
+                                  ? "Thêm mới"
+                                  : r.status === "update"
+                                    ? "Cập nhật"
+                                    : r.status === "skip"
+                                      ? "Bỏ qua"
+                                      : "Lỗi"}
                               </span>
                             </td>
-                            <td className="py-2 px-3 text-ink-muted">{r.message}</td>
+                            <td className="py-2 px-3 text-ink-muted">
+                              {r.message}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -1926,16 +2162,19 @@ export default function AdminDestinationsPage() {
                 disabled={
                   importLoading ||
                   !importPreview ||
-                  (importPreview.summary.create + importPreview.summary.update) === 0
+                  importPreview.summary.create +
+                    importPreview.summary.update ===
+                    0
                 }
                 onClick={handleConfirmImport}
                 className="px-5 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {importLoading
-                  ? 'Đang nhập...'
+                  ? "Đang nhập..."
                   : `Xác nhận nhập ${
                       importPreview
-                        ? importPreview.summary.create + importPreview.summary.update
+                        ? importPreview.summary.create +
+                          importPreview.summary.update
                         : 0
                     } địa điểm`}
               </button>

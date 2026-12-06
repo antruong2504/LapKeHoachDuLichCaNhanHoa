@@ -7,6 +7,7 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
 ## [Unreleased]
 
 ### Changed - Performance & Page Load Optimization
+
 - **Backend (`BE/src/`):**
   - `app.js`: Bật HTTP cache (`maxAge: '7d'`, `etag`, `lastModified`) cho thư mục ảnh tĩnh `/uploads`.
   - `utils/memoryCache.js`, `categoryController.js`, `destinationController.js`: Bổ sung cache RAM (TTL 5 phút) + `Cache-Control` (60s) cho `/api/categories/tree` và `/api/destinations/provinces`, tự động xóa cache khi Admin thêm/sửa/xóa danh mục hoặc địa điểm.
@@ -17,17 +18,19 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - `UserAvatar.jsx`, `DestinationsPage.jsx`, `FavoritesPage.jsx`, `MyTripsPage.jsx`, `HomePage.jsx`: Bổ sung `loading="lazy"` và `decoding="async"` (riêng ảnh hero trang chủ dùng `fetchPriority="high"`).
 
 ### Added - Sprint 3 (PB18: Admin Tổng quan, Thống kê & Báo cáo - UI_26)
+
 - **Backend API (`/api/admin/stats`):**
   - `GET /api/admin/stats`: Tổng hợp KPI hệ thống (Người dùng, Địa điểm, Lịch trình AI/Thủ công, Cẩm nang, Đánh giá TB) và dữ liệu cho 3 biểu đồ theo khoảng thời gian chọn lọc chuẩn múi giờ Việt Nam **UTC+7** (`start_date`, `end_date`).
 - **Frontend Components & Pages:**
   - `adminService.js`: Bổ sung `getDashboardStats(params)`.
-  - `AdminDashboardPage.jsx` (`UI_26`): Dashboard quản trị viên với 5 thẻ KPI, bộ lọc ngày UTC+7 (7 ngày, 30 ngày, Tất cả, tùy chọn ngày) và 3 biểu đồ Recharts tương tác (*AreaChart* tăng trưởng người dùng & lịch trình, *BarChart* lịch trình theo tỉnh thành, *PieChart* phân bố đánh giá 1–5 sao).
+  - `AdminDashboardPage.jsx` (`UI_26`): Dashboard quản trị viên với 5 thẻ KPI, bộ lọc ngày UTC+7 (7 ngày, 30 ngày, Tất cả, tùy chọn ngày) và 3 biểu đồ Recharts tương tác (_AreaChart_ tăng trưởng người dùng & lịch trình, _BarChart_ lịch trình theo tỉnh thành, _PieChart_ phân bố đánh giá 1–5 sao).
   - `App.jsx`: Thay thế Dashboard placeholder tại `/admin` bằng `AdminDashboardPage`.
 - **Kiểm thử tự động & Build tổng thể:**
   - Script kiểm thử `BE/tests/test_pb18.js` đạt 100% (3/3 PASS): bảo mật Admin (HTTP 403), tổng hợp đủ 3 biểu đồ & KPI, lọc theo khoảng thời gian UTC+7.
   - Biên dịch toàn bộ Frontend (`npm run build`) đạt 100% thành công (0 lỗi). Hoàn tất toàn bộ 20/20 PB đồ án TripMate!
 
 ### Added - Sprint 3 (PB17: Admin Quản lý đánh giá - UI_37, UI_38, UI_39)
+
 - **Backend API (`/api/admin/reviews`):**
   - `GET /api/admin/reviews`: Lấy danh sách đánh giá địa điểm phân trang 10 dòng/trang, hỗ trợ lọc theo số sao (`so_sao`) và tìm kiếm theo nội dung/địa điểm/tác giả.
   - `DELETE /api/admin/reviews/:id`: Xóa đánh giá vi phạm kèm `ly_do` bắt buộc (HTTP 400 nếu trống), tự động gọi `recalculateDestinationRating` cập nhật lại `diem_danh_gia_tb` trong bảng `dia_diems` và gửi thông báo UTC+7 tới tác giả.
@@ -39,6 +42,7 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - Script kiểm thử `BE/tests/test_pb17.js` đạt 100% (3/3 PASS): lọc theo số sao, bảo mật Admin (HTTP 403) & thiếu lý do (HTTP 400), xóa đánh giá, đối chiếu điểm TB địa điểm tính lại chuẩn xác và gửi thông báo UTC+7.
 
 ### Added - Sprint 3 (PB16: Admin Quản lý tài khoản người dùng - UI_31, UI_32, UI_33)
+
 - **Database Schema (`BE/prisma/schema.prisma`):**
   - Bổ sung cột `thoi_gian_khoa` (`DateTime?`) vào bảng `tai_khoans` và đồng bộ lên Supabase Cloud (`npx prisma db push`).
 - **Backend API (`/api/admin/users`):**
@@ -52,6 +56,7 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - Script kiểm thử `BE/tests/test_pb16.js` đạt 100% (4/4 PASS): phân trang 10 dòng, bảo mật Admin (HTTP 403) & thiếu lý do (HTTP 400), khóa tài khoản lưu `thoi_gian_khoa` UTC+7 & gửi thông báo, mở khóa tài khoản thành công.
 
 ### Added - Sprint 3 (PB14: Admin Quản lý cẩm nang du lịch - UI_34, UI_35, UI_36)
+
 - **Backend API (`/api/admin/guides`):**
   - `GET /api/admin/guides`: Lấy danh sách cẩm nang cho Quản trị viên (hỗ trợ tìm kiếm theo tiêu đề/tác giả, phân trang 10 mục/trang, hiển thị ngày đăng UTC+7).
   - `DELETE /api/admin/guides/:id`: Xóa bài viết cẩm nang vi phạm kèm trường `ly_do` bắt buộc (HTTP 400 nếu trống), tự động bảo toàn bản ghi ảnh dùng chung trong `cam_nang_hinh_anhs` và phát thông báo realtime (UTC+7) tới tác giả qua `createAndEmitNotification`.
@@ -63,6 +68,7 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - Script kiểm thử `BE/tests/test_pb14.js` đạt 100% (3/3 PASS): chặn phân quyền Admin (HTTP 403) & thiếu lý do (HTTP 400), lấy danh sách Admin, xóa bài viết, kiểm tra ảnh `cam_nang_hinh_anhs` vẫn nguyên vẹn và thông báo UTC+7 đã được tạo cho tác giả.
 
 ### Added - Sprint 3 (PB13: Nhận thông báo realtime - UI_25)
+
 - **Backend API (`/api/notifications`) & Socket.io (`socketHandler.js`):**
   - `socketHandler.js`: Cập nhật `join_user` và `emitNotification` hỗ trợ room cá nhân chuẩn `user-{id}` (song song `user_{id}`) phát sự kiện `notification_received`.
   - `notificationController.js`: Helper tái sử dụng `createAndEmitNotification` lưu bảng `thong_baos` và phát realtime; các API `GET /api/notifications` (trả về danh sách + `unread_count`), `PATCH /api/notifications/:id/read`, `PATCH /api/notifications/read-all`, `POST /api/notifications/test`.
@@ -75,6 +81,7 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - Script kiểm thử `BE/tests/test_pb13.js` đạt 100% (4/4 PASS): tạo & phát thông báo UTC+7, lấy danh sách & đếm chưa đọc, đánh dấu đã đọc từng tin, đánh dấu đã đọc tất cả và dọn dẹp dữ liệu test.
 
 ### Added - Sprint 3 (PB12: Trò chuyện nhóm realtime Socket.io - UI_24)
+
 - **Backend API (`/api/chat`) & Socket.io (`socketHandler.js`):**
   - `GET /api/chat/groups` & `POST /api/chat/groups`: Lấy danh sách nhóm chat người dùng tham gia và tạo nhóm chat mới (tự động thêm người tạo vào `thanh_vien_nhoms`).
   - `POST /api/chat/groups/:id/members` & `GET /api/chat/users`: Thêm thành viên mới vào nhóm (theo ID, tên đăng nhập hoặc email) và tìm kiếm thành viên gợi ý.
@@ -88,6 +95,7 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - Script kiểm thử `BE/tests/test_pb12.js` đạt 100% (5/5 PASS): tạo nhóm, chặn người ngoài truy cập phòng (HTTP 403), thêm thành viên mới, lưu tin nhắn vào `tin_nhans` & đọc lịch sử, lấy danh sách nhóm và dọn dẹp dữ liệu test.
 
 ### Added - Sprint 3 (PB11: Chia sẻ cẩm nang du lịch - UI_23)
+
 - **Backend API (`/api/guides`):**
   - `GET /api/guides` & `GET /api/guides/:id`: Lấy danh sách cẩm nang cộng đồng (hỗ trợ tìm kiếm) và chi tiết cẩm nang kèm danh sách bình luận, bộ ảnh liên kết, số lượt chia sẻ.
   - `POST /api/guides/upload`: Upload hình ảnh cẩm nang (Multer -> Supabase Storage / fallback `/uploads/guides`), lưu bản ghi vào bảng `cam_nang_hinh_anhs`.
@@ -101,6 +109,7 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - Script kiểm thử `BE/tests/test_pb11.js` đạt 100% (5/5 PASS): lấy danh sách, upload ảnh vào `cam_nang_hinh_anhs`, đăng bài và kiểm tra liên kết `cam_nang_anh_lien_kets`, bình luận, chia sẻ và dọn dẹp dữ liệu test.
 
 ### Added - Sprint 3 (PB10: Đánh giá địa điểm 1–5 sao - UI_16)
+
 - **Database Schema (`BE/prisma/schema.prisma`):**
   - Bổ sung cột `diem_danh_gia_tb` (`Decimal(3,2)`) vào bảng `dia_diems` và đồng bộ lên Supabase Cloud (`npx prisma db push`).
 - **Backend API (`/api/reviews`):**
@@ -114,20 +123,22 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - Script kiểm thử `BE/tests/test_pb10.js` đạt 100% (5/5 PASS): chặn chưa đăng nhập (HTTP 401), chặn số sao/nội dung sai (HTTP 400), gửi đánh giá 5 sao & 3 sao, đối chiếu chính xác `diem_danh_gia_tb` trong bảng `dia_diems` và dọn dẹp dữ liệu test.
 
 ### Added - Sprint 2 (PB09: Quản lý lịch trình cá nhân - UI_20, UI_21, UI_22)
+
 - **Backend API (`/api/trips`):**
   - `GET /api/trips`: Lấy danh sách toàn bộ lịch trình cá nhân đã lưu của tài khoản (không phân trang theo quy định chống scope-creep), sắp xếp mới nhất lên đầu, bao gồm thông tin tỉnh/thành, các ngày và chặng dừng.
-  - `GET /api/trips/:id`: Xem chi tiết 1 lịch trình. Bảo toàn toàn vẹn dữ liệu Snapshot: tự động kiểm tra trạng thái địa điểm gốc, nếu địa điểm đã bị xóa mềm (`trang_thai = 'da_xoa'`), hệ thống gắn cờ `dia_diem_da_xoa = true` đồng thời vẫn giữ nguyên tên, địa chỉ, tọa độ, chi phí và hoạt động đã lưu.
+  - `GET /api/trips/:id`: Xem chi tiết 1 lịch trình. Bảo toàn toàn vẹn dữ liệu Snapshot: tự động kiểm tra trạng thái địa điểm gốc, nếu địa điểm đã bị xóa (`trang_thai = 'da_xoa'`), hệ thống gắn cờ `dia_diem_da_xoa = true` đồng thời vẫn giữ nguyên tên, địa chỉ, tọa độ, chi phí và hoạt động đã lưu.
   - `PUT /api/trips/:id`: Chỉnh sửa lịch trình với cơ chế Khóa lạc quan (Optimistic Locking) thông qua trường `phien_ban`. Chặn đứng xung đột ghi đè dữ liệu (HTTP 409 Conflict) nếu phiên bản gửi lên không khớp với phiên bản trong cơ sở dữ liệu; tự động tăng `phien_ban` lên 1 khi cập nhật thành công.
   - `DELETE /api/trips/:id`: Xóa lịch trình và tự động dọn sạch các bản ghi ngày tham quan (`lich_trinh_ngays`) và chặng dừng liên kết (`lich_trinh_chi_tiets`) trong CSDL.
 - **Frontend Components & Pages:**
   - `MyTripsPage.jsx` (`UI_20`): Màn hình danh sách lịch trình cá nhân với giao diện Teal hiện đại; bộ lọc tab ("Tất cả", "Do AI tạo", "Tự tạo thủ công"); thanh tìm kiếm thời gian thực; thẻ lịch trình hiển thị ảnh cover, badge nguồn tạo, phiên bản `v{phien_ban}`, ngày đi/về, số ngày/chặng, người đi, ngân sách và tổng chi phí ước tính; nút xem chi tiết và nút xóa.
-  - `TripDetailPage.jsx` (`UI_21`): Màn hình chi tiết và chỉnh sửa lịch trình; chế độ sửa inline thông tin chuyến đi (tên, ngân sách, số người, sở thích) tích hợp Optimistic Locking và banner cảnh báo xung đột phiên; bộ tab ngày và danh sách các chặng dừng chi tiết; **đặc biệt: hiển thị banner cảnh báo màu vàng khi địa điểm gốc bị xóa mềm, bảo toàn thông tin từ bản sao lưu Snapshot**.
+  - `TripDetailPage.jsx` (`UI_21`): Màn hình chi tiết và chỉnh sửa lịch trình; chế độ sửa inline thông tin chuyến đi (tên, ngân sách, số người, sở thích) tích hợp Optimistic Locking và banner cảnh báo xung đột phiên; bộ tab ngày và danh sách các chặng dừng chi tiết; **đặc biệt: hiển thị banner cảnh báo màu vàng khi địa điểm gốc bị xóa, bảo toàn thông tin từ bản sao lưu Snapshot**.
   - **Modal Xác nhận Xóa màu đỏ (`UI_22`):** Hộp thoại cảnh báo bảo mật màu đỏ với icon `ShieldAlert`, hiển thị rõ tên chuyến đi cần xóa, cảnh báo hành động không thể hoàn tác, nút Hủy bỏ và nút Xác nhận xóa vĩnh viễn.
   - `App.jsx`: Đăng ký route `/my-trips`, `/trips/:id` và `/my-trips/:id`.
 - **Kiểm thử tự động:**
-  - Script kiểm thử `BE/tests/test_pb09.js` đạt 100% (6/6 PASS) toàn bộ các trường hợp: lấy danh sách (UI_20), xem chi tiết (UI_21), cờ Snapshot `dia_diem_da_xoa` khi địa điểm bị xóa mềm, chặn xung đột Optimistic Locking (HTTP 409), cập nhật tăng phiên bản thành công và xóa sạch bản ghi khỏi CSDL (UI_22).
+  - Script kiểm thử `BE/tests/test_pb09.js` đạt 100% (6/6 PASS) toàn bộ các trường hợp: lấy danh sách (UI_20), xem chi tiết (UI_21), cờ Snapshot `dia_diem_da_xoa` khi địa điểm bị xóa, chặn xung đột Optimistic Locking (HTTP 409), cập nhật tăng phiên bản thành công và xóa sạch bản ghi khỏi CSDL (UI_22).
 
 ### Added - Sprint 2 (PB20: Tạo lịch trình thủ công - UI_19)
+
 - **Backend API (`/api/trips`):**
   - `POST /api/trips/manual`: Tiếp nhận thông tin chuyến đi thủ công (`ten_lich_trinh`, `tinh_thanh_id`, `ngay_bat_dau`, `ngay_ket_thuc`, `ngan_sach_du_kien`, `so_nguoi`, `so_thich`) kèm mảng `danh_sach_ngay` và các chặng tham quan `cac_chang`.
   - Kiểm tra ràng buộc hợp lệ: Tên lịch trình bắt buộc, tỉnh thành hợp lệ trong CSDL, giới hạn tối đa 14 ngày, tính toán tổng chi phí ước tính, gắn cờ cảnh báo vượt ngân sách.
@@ -145,6 +156,7 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - Script kiểm thử `BE/tests/test_pb20.js` đạt 100% (5/5 PASS) tất cả các tiêu chí: chặn khi thiếu thông tin (HTTP 400), chặn khi quá 14 ngày, lưu thành công lịch trình thủ công vào CSDL, kiểm tra nguồn tạo `thu_cong` và bảo toàn vẹn toàn Snapshot điểm dừng.
 
 ### Added - Sprint 2 (PB08: Tạo lịch trình du lịch bằng Gemini AI - UI_17, UI_18)
+
 - **Backend API (`/api/ai`):**
   - `POST /api/ai/generate-itinerary`: Tiếp nhận 6 thông tin bắt buộc (`tinh_thanh_id`, `ngay_bat_dau`, `ngay_ket_thuc`, `ngan_sach_du_kien`, `so_luong_nguoi`, `so_thich`), truy vấn danh sách địa điểm hợp lệ trong CSDL Supabase, sinh lịch trình JSON qua Google Gemini AI hoặc bộ máy dự phòng thông minh (Fallback generator), tự động kiểm tra số ngày (tối đa 14 ngày), cảnh báo vượt ngân sách, và lưu bản nháp vào `ban_nhap_ais`.
   - `POST /api/ai/regenerate-day`: Cho phép tạo lại lịch trình cho 1 ngày cụ thể mà không làm ảnh hưởng đến các ngày khác trong bản nháp.
@@ -161,6 +173,7 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - Script kiểm thử `BE/tests/test_pb08.js` đạt 100% (5/5 PASS) tất cả các tiêu chí: chặn khi thiếu 6 thông tin đầu vào (HTTP 400), sinh lịch trình AI 3 ngày 2 đêm, tạo lại 1 ngày cụ thể, lưu bản nháp vào lịch trình chính thức và bảo toàn toàn vẹn dữ liệu Snapshot CSDL.
 
 ### Added - Sprint 2 (PB07: Xem dự báo thời tiết - UI_06, UI_11)
+
 - **Backend API (`/api/weather`):**
   - Tích hợp OpenWeatherMap API dự báo 7 ngày theo tọa độ (`vi_do`, `kinh_do`) hoặc tên tỉnh thành (`tinh_thanh_id`, `city`).
   - Phân tích và nhóm dữ liệu theo từng ngày với đầy đủ các chỉ số: Nhiệt độ hiện tại, nhiệt độ min/max, độ ẩm (%), tốc độ gió (km/h), mô tả thời tiết tiếng Việt và mã icon OpenWeather.
@@ -179,6 +192,7 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - Script kiểm thử `BE/tests/test_pb07.js` đạt 100% (4/4 PASS) các tiêu chí lấy dữ liệu 7 ngày, chỉ số khí tượng, cache 30 phút và gọi API HTTP.
 
 ### Added - Sprint 2 (PB06: Xem bản đồ và lộ trình - UI_07, UI_12)
+
 - **Backend API (`/api/maps`):**
   - `POST /api/maps/optimize-route`: Tối ưu hóa thứ tự tham quan các địa điểm bằng thuật toán TSP (Traveling Salesperson Problem) Nearest Neighbor, tự động giới hạn tối đa 10 địa điểm/ngày theo quy chuẩn PB06.
   - `POST /api/maps/calculate-route`: Tính toán khoảng cách (km), thời gian di chuyển (phút) và chi tiết từng chặng (Legs) theo thứ tự người dùng kéo thả tùy chỉnh.
@@ -193,6 +207,7 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - Script kiểm thử `BE/tests/test_pb06.js` đạt 100% (5/5 PASS) tất cả các tiêu chí khoảng cách Haversine, thuật toán TSP Nearest Neighbor, giới hạn tối đa 10 điểm và gọi API OSRM.
 
 ### Added - Sprint 2 (PB04: Quản lý danh sách yêu thích - UI_15)
+
 - **Backend API (`/api/favorites`):**
   - `GET /api/favorites`: Phân trang 10 địa điểm/trang, chỉ lấy địa điểm đang ở trạng thái hiển thị (`hien_thi`), định dạng chuẩn kèm điểm đánh giá và tỉnh thành.
   - `GET /api/favorites/my-ids`: Trả về danh sách ID địa điểm người dùng đã thích để Frontend highlight biểu tượng trái tim đỏ nhanh chóng trên tất cả các trang.
@@ -211,6 +226,7 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - Script kiểm thử CSDL `BE/tests/test_pb04.js` (5/5 PASS 100%) và kiểm thử HTTP Endpoints `BE/tests/test_pb04_api.js` (5/5 PASS 100%).
 
 ### Added - Sprint 2 (PB05: Trang chủ & Tìm kiếm/Lọc địa điểm - UI_03, UI_04, UI_05, UI_08, UI_09, UI_10)
+
 - **Backend API (`/api/destinations`):**
   - Tìm kiếm tiếng Việt không dấu chuẩn xác sử dụng PostgreSQL extension `unaccent` (`ten_dia_diem`, `dia_chi`, `mo_ta_ngan`).
   - Lọc nhiều danh mục con đồng thời qua `danh_muc_ids` (hỗ trợ mảng hoặc chuỗi phân tách bằng dấu phẩy) hoặc theo nhóm danh mục `nhom_danh_muc_id`.
@@ -226,25 +242,27 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - Script kiểm thử `BE/tests/test_pb05.js` & `BE/tests/test_e2e_proxy_auth.js` đạt 100% tất cả các trường hợp tìm kiếm không dấu, lọc danh mục, phân trang và đăng nhập qua Vite proxy.
 
 ### Added - Sprint 1 (PB19: Admin Quản lý địa điểm du lịch - UI_27, UI_28)
+
 - **Backend API (`/api/destinations` & `/api/admin/destinations`):**
-  - `GET /api/destinations`: Phân trang chuẩn 10 địa điểm/trang, hỗ trợ tìm kiếm không dấu/có dấu, lọc theo tỉnh/thành, danh mục con, cờ nổi bật, và trạng thái hiển thị hoặc xóa mềm.
+  - `GET /api/destinations`: Phân trang chuẩn 10 địa điểm/trang, hỗ trợ tìm kiếm không dấu/có dấu, lọc theo tỉnh/thành, danh mục con, cờ nổi bật, và trạng thái hiển thị hoặc xóa.
   - `GET /api/destinations/:id`: Chi tiết địa điểm kèm quan hệ tỉnh thành, danh mục và bộ sưu tập ảnh.
   - `POST /api/destinations`: Tạo mới địa điểm du lịch, validate bắt buộc tên & tỉnh/thành, gắn nhiều danh mục con trong một Transaction.
   - `PUT /api/destinations/:id`: Cập nhật địa điểm với cơ chế **Optimistic Locking**: so khớp `phien_ban`, trả về mã `HTTP 409 Conflict` nếu dữ liệu đã bị sửa đổi bởi người khác, tự động tăng phiên bản sau mỗi lần cập nhật thành công.
   - `PATCH /api/destinations/:id/toggle-featured`: Bật/tắt cờ nổi bật (`noi_bat`) nhanh chóng từ danh sách.
-  - `DELETE /api/destinations/:id`: **Xóa mềm** (soft delete) bằng cách cập nhật `trang_thai = 'da_xoa'` nhằm bảo vệ toàn vẹn lịch trình của khách hàng.
-  - `PATCH /api/destinations/:id/restore`: Khôi phục địa điểm đã xóa mềm trở lại trạng thái hiển thị (`hien_thi`).
+  - `DELETE /api/destinations/:id`: **xóa** (soft delete) bằng cách cập nhật `trang_thai = 'da_xoa'` nhằm bảo vệ toàn vẹn lịch trình của khách hàng.
+  - `PATCH /api/destinations/:id/restore`: Khôi phục địa điểm đã xóa trở lại trạng thái hiển thị (`hien_thi`).
   - `POST /api/destinations/upload`: Tải lên ảnh địa điểm qua Multer lên Supabase Storage CDN.
 - **Frontend (`AdminDestinationsPage.jsx` - `UI_27, UI_28`):**
   - Bảng quản lý địa điểm phân trang 10 mục/trang (`UI_27`) kèm ảnh thumbnail, giá vé định dạng VND, badge trạng thái và huy hiệu phiên bản (`v1, v2...`).
   - Thanh công cụ tìm kiếm và lọc đa điều kiện: Từ khóa, Tỉnh/Thành phố, Danh mục con, Trạng thái (Hiển thị / Thùng rác).
   - Modal form Thêm / Sửa địa điểm toàn diện (`UI_28`): Chọn tỉnh thành, tick chọn nhiều danh mục, nhập tọa độ vĩ độ/kinh độ, tải ảnh lên hoặc dán link ảnh, mô tả ngắn và chi tiết.
   - Modal cảnh báo xung đột phiên bản Optimistic Locking với nút tải lại dữ liệu mới nhất.
-  - Modal xác nhận xóa mềm an toàn và nút khôi phục tức thì.
+  - Modal xác nhận xóa an toàn và nút khôi phục tức thì.
 - **Kiểm thử tự động:**
-  - Script kiểm thử `BE/tests/test_pb19.js` đạt 100% tất cả các tiêu chí phân trang, tạo mới, kiểm soát phiên bản Optimistic Locking, cờ nổi bật, xóa mềm và khôi phục.
+  - Script kiểm thử `BE/tests/test_pb19.js` đạt 100% tất cả các tiêu chí phân trang, tạo mới, kiểm soát phiên bản Optimistic Locking, cờ nổi bật, xóa và khôi phục.
 
 ### Added - Sprint 1 (PB15: Admin Quản lý danh mục địa điểm - UI_29, UI_30)
+
 - **Backend API (`/api/categories` & `/api/admin/categories`):**
   - `GET /api/categories/tree`: Trả về cây danh mục 2 cấp (Nhóm cấp 1 -> Danh mục con cấp 2) kèm số lượng địa điểm du lịch thực tế liên kết với từng danh mục.
   - `POST /api/categories/groups`: Tạo nhóm danh mục mới với cơ chế chuẩn hóa và chống trùng tên không dấu tiếng Việt.
@@ -263,6 +281,7 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - Script kiểm thử `BE/tests/test_pb15.js` hoàn thành 100% các test case: chuẩn hóa tiếng Việt không dấu, cấu trúc cây 2 cấp, giới hạn 10 mục con, chặn trùng tên không dấu và ràng buộc xóa an toàn.
 
 ### Added - Sprint 1 (PB03: Quản lý hồ sơ cá nhân - UI_13, UI_14)
+
 - **Backend API (`/api/users`):**
   - `GET /api/users/profile`: Trả về chi tiết tài khoản hiện tại kèm trạng thái và vai trò.
   - `PUT /api/users/profile`: Cập nhật họ tên và số điện thoại, kiểm tra ràng buộc 10 số bắt đầu bằng 0 và chống trùng SĐT.
@@ -312,6 +331,7 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
 ## [0.1.0] - 2026-11-22 (Hoàn thành Giai đoạn 0: Khảo sát, Guardrails & Quản lý dự án)
 
 ### Added
+
 - **Hệ thống Guardrails & Quy tắc dự án (AGENTS.md & .agent/rules/project-rules.md):**
   - Chốt Tech Stack chính thức: Node.js/Express + MySQL (XAMPP) + Prisma ORM + Socket.io + React Vite + TailwindCSS.
   - Định nghĩa chuẩn 22 bảng MySQL khớp `Nhom1_6.ProjectDatabase.docx` với collation `utf8mb4_unicode_ci` và múi giờ `Asia/Ho_Chi_Minh` (UTC+7).
@@ -334,7 +354,7 @@ Tất cả các thay đổi quan trọng của dự án **TripMate** sẽ đư�
   - Bảng ma trận theo dõi tiến độ từng mã PB (`PB01–PB20`) và giai đoạn dự án.
 - **Bản ghi quyết định kiến trúc (docs/DECISION_LOG.md):**
   - ADR-01: Chuyển BE sang Node.js/Express + MySQL + Prisma + Socket.io.
-  - ADR-02: Cơ chế Xóa mềm (`trang_thai = 'da_xoa'`) cho địa điểm du lịch (`PB19`) bảo toàn snapshot trong lịch trình.
+  - ADR-02: Cơ chế xóa (`trang_thai = 'da_xoa'`) cho địa điểm du lịch (`PB19`) bảo toàn snapshot trong lịch trình.
   - ADR-03: Bổ sung nút "Tạo cẩm nang" và "Tạo nhóm chat / Thêm thành viên" phục vụ test E2E (`PB11`, `PB12`).
   - ADR-04: Chuẩn hóa tên bảng `ban_nhap_ais`.
   - ADR-05: Chính sách nghiêm ngặt chống tự bịa tính năng.
