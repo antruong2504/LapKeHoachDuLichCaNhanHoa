@@ -106,6 +106,8 @@ model dia_diems {
   gia_tham_quan  Decimal?  @db.Decimal(15, 2)
   anh_dai_dien   String?   @db.VarChar(500)
   thoi_diem_ly_tuong  String?  @db.VarChar(100)
+  gio_mo_cua          String?  @db.VarChar(20)
+  gio_dong_cua        String?  @db.VarChar(20)
   trai_nghiem_noi_bat Json?
   noi_bat        Boolean   @default(false)
   diem_danh_gia_tb Decimal? @default(0) @db.Decimal(3, 2)

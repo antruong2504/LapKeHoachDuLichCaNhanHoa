@@ -40,6 +40,8 @@ const formatDestination = (d) => {
     gia_tham_quan: d.gia_tham_quan !== null ? Number(d.gia_tham_quan) : 0,
     anh_dai_dien: d.anh_dai_dien,
     thoi_diem_ly_tuong: d.thoi_diem_ly_tuong || null,
+    gio_mo_cua: d.gio_mo_cua || null,
+    gio_dong_cua: d.gio_dong_cua || null,
     trai_nghiem_noi_bat: Array.isArray(d.trai_nghiem_noi_bat)
       ? d.trai_nghiem_noi_bat
       : [],
@@ -522,6 +524,8 @@ export const createDestination = async (req, res) => {
       gia_tham_quan,
       anh_dai_dien,
       thoi_diem_ly_tuong,
+      gio_mo_cua,
+      gio_dong_cua,
       trai_nghiem_noi_bat,
       noi_bat,
       danh_muc_ids,
@@ -635,6 +639,8 @@ export const createDestination = async (req, res) => {
           thoi_diem_ly_tuong: thoi_diem_ly_tuong
             ? String(thoi_diem_ly_tuong).trim().slice(0, 100)
             : null,
+          gio_mo_cua: gio_mo_cua ? String(gio_mo_cua).trim().slice(0, 20) : null,
+          gio_dong_cua: gio_dong_cua ? String(gio_dong_cua).trim().slice(0, 20) : null,
           trai_nghiem_noi_bat: normalizeExperiences(trai_nghiem_noi_bat),
           noi_bat: Boolean(noi_bat),
           trang_thai: "hien_thi",
@@ -709,6 +715,8 @@ export const updateDestination = async (req, res) => {
       gia_tham_quan,
       anh_dai_dien,
       thoi_diem_ly_tuong,
+      gio_mo_cua,
+      gio_dong_cua,
       trai_nghiem_noi_bat,
       noi_bat,
       trang_thai,
@@ -841,6 +849,16 @@ export const updateDestination = async (req, res) => {
       if (thoi_diem_ly_tuong !== undefined) {
         updateData.thoi_diem_ly_tuong = thoi_diem_ly_tuong
           ? String(thoi_diem_ly_tuong).trim().slice(0, 100)
+          : null;
+      }
+      if (gio_mo_cua !== undefined) {
+        updateData.gio_mo_cua = gio_mo_cua
+          ? String(gio_mo_cua).trim().slice(0, 20)
+          : null;
+      }
+      if (gio_dong_cua !== undefined) {
+        updateData.gio_dong_cua = gio_dong_cua
+          ? String(gio_dong_cua).trim().slice(0, 20)
           : null;
       }
       if (trai_nghiem_noi_bat !== undefined) {
@@ -1156,18 +1174,99 @@ export const bulkImportDestinations = async (req, res) => {
       });
     }
 
-    const [provinces, categories, existingDests] = await Promise.all([
+    const [provinces, categories] = await Promise.all([
       prisma.tinh_thanh_phos.findMany(),
       prisma.danh_mucs.findMany(),
-      prisma.dia_diems.findMany({
-        select: {
-          id: true,
-          tinh_thanh_id: true,
-          ten_dia_diem: true,
-          phien_ban: true,
-        },
-      }),
     ]);
+
+    const normalizeDedupName = (str) =>
+      removeDiacritics(String(str || ""))
+        .replace(/[-–—_.,/\\()]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+    const GENERIC_PLACE_STOPWORDS = new Set([
+      "khu",
+      "du",
+      "lich",
+      "di",
+      "tich",
+      "su",
+      "thang",
+      "canh",
+      "bai",
+      "bien",
+      "vinh",
+      "chua",
+      "den",
+      "bao",
+      "tang",
+      "pho",
+      "co",
+      "cau",
+      "cho",
+      "cong",
+      "vien",
+      "danh",
+      "lam",
+      "quan",
+      "the",
+      "sun",
+      "world",
+      "vinwonders",
+      "lang",
+      "nghe",
+      "vuon",
+      "quoc",
+      "gia",
+      "dao",
+      "nui",
+      "deo",
+      "thac",
+      "ho",
+      "suoi",
+      "nha",
+      "tho",
+      "dinh",
+      "cung",
+      "thanh",
+      "tai",
+      "mien",
+      "nam",
+      "bac",
+      "trung",
+    ]);
+
+    const getCoreTokens = (str) => {
+      const rawTokens = normalizeDedupName(str).split(" ").filter(Boolean);
+      const filtered = rawTokens.filter((t) => !GENERIC_PLACE_STOPWORDS.has(t));
+      return filtered.length > 0 ? filtered : rawTokens;
+    };
+
+    const hasCoreTokenOverlap = (tokensA, tokensB) => {
+      if (!tokensA?.length || !tokensB?.length) return false;
+      const setB = new Set(tokensB);
+      const common = tokensA.filter((t) => setB.has(t));
+      if (common.length === 0) return false;
+      const minLen = Math.min(tokensA.length, tokensB.length);
+      if (minLen === 1) {
+        return (
+          common[0].length >= 4 ||
+          (tokensA.length === 1 && tokensB.length === 1)
+        );
+      }
+      return common.length / minLen >= 0.6;
+    };
+
+    const COORD_EPSILON = 0.00027; // ~30m
+    const WIDE_COORD_EPSILON = 0.0045; // ~500m (khu du lịch rộng có tên gần giống)
+    const isNearCoord = (lat1, lng1, lat2, lng2, epsilon = COORD_EPSILON) =>
+      lat1 !== null &&
+      lng1 !== null &&
+      lat2 !== null &&
+      lng2 !== null &&
+      Math.abs(Number(lat1) - Number(lat2)) <= epsilon &&
+      Math.abs(Number(lng1) - Number(lng2)) <= epsilon;
 
     const provByNorm = new Map();
     for (const p of provinces) {
@@ -1198,226 +1297,296 @@ export const bulkImportDestinations = async (req, res) => {
       catByNorm.set(removeDiacritics(c.ten_danh_muc), c);
     }
 
-    const existingMap = new Map();
-    for (const d of existingDests) {
-      existingMap.set(
-        `${d.tinh_thanh_id}_${removeDiacritics(d.ten_dia_diem)}`,
-        d,
-      );
-    }
-
-    const seenInFile = new Set();
-    const evaluatedRows = items.map((raw, idx) => {
-      const rowNum = raw.rowNumber || idx + 1;
-      const ten = String(raw.ten_dia_diem || "").trim();
-      const tinhRaw = String(raw.tinh_thanh || "").trim();
-      const diaChi = String(raw.dia_chi || "").trim();
-      const lat = Number(raw.vi_do);
-      const lng = Number(raw.kinh_do);
-      const giaVe = parseImportPrice(raw.gia_tham_quan ?? raw.gia_ve);
-
-      if (!ten) {
-        return {
-          rowNumber: rowNum,
-          ten_dia_diem: "(Trống)",
-          tinh_thanh: tinhRaw,
-          status: "error",
-          message: "Thiếu tên địa điểm",
-        };
-      }
-      const matchedProv = findProvince(tinhRaw);
-      if (!tinhRaw) {
-        return {
-          rowNumber: rowNum,
-          ten_dia_diem: ten,
-          tinh_thanh: "",
-          status: "error",
-          message: "Thiếu Tỉnh / Thành phố",
-        };
-      }
-      if (!matchedProv) {
-        return {
-          rowNumber: rowNum,
-          ten_dia_diem: ten,
-          tinh_thanh: tinhRaw,
-          status: "error",
-          message: `Tỉnh/thành "${tinhRaw}" không tồn tại hoặc sai chính tả`,
-        };
-      }
-      if (!diaChi) {
-        return {
-          rowNumber: rowNum,
-          ten_dia_diem: ten,
-          tinh_thanh: matchedProv.ten_tinh_thanh,
-          status: "error",
-          message: "Thiếu địa chỉ",
-        };
-      }
-      if (
-        !Number.isFinite(lat) ||
-        lat < -90 ||
-        lat > 90 ||
-        !Number.isFinite(lng) ||
-        lng < -180 ||
-        lng > 180
-      ) {
-        return {
-          rowNumber: rowNum,
-          ten_dia_diem: ten,
-          tinh_thanh: matchedProv.ten_tinh_thanh,
-          status: "error",
-          message: "Vĩ độ / Kinh độ không hợp lệ",
-        };
-      }
-      if (Number.isNaN(giaVe)) {
-        return {
-          rowNumber: rowNum,
-          ten_dia_diem: ten,
-          tinh_thanh: matchedProv.ten_tinh_thanh,
-          status: "error",
-          message: 'Giá vé phải là số >= 0 hoặc "Miễn phí"',
-        };
+    const evaluateImportRows = (existingDests) => {
+      const existingMap = new Map();
+      const existingByProv = new Map();
+      for (const d of existingDests) {
+        const provKey = d.tinh_thanh_id.toString();
+        const enriched = { ...d, coreTokens: getCoreTokens(d.ten_dia_diem) };
+        existingMap.set(
+          `${provKey}_${normalizeDedupName(d.ten_dia_diem)}`,
+          enriched,
+        );
+        if (!existingByProv.has(provKey)) existingByProv.set(provKey, []);
+        existingByProv.get(provKey).push(enriched);
       }
 
-      const fileKey = `${matchedProv.id}_${removeDiacritics(ten)}`;
-      if (seenInFile.has(fileKey)) {
-        return {
-          rowNumber: rowNum,
-          ten_dia_diem: ten,
-          tinh_thanh: matchedProv.ten_tinh_thanh,
-          status: "skip",
-          message: "Trùng lặp ngay trong file tải lên",
-        };
-      }
-      seenInFile.add(fileKey);
+      const seenInFile = new Set();
+      const seenCoordsByProv = new Map();
+      return items.map((raw, idx) => {
+        const rowNum = raw.rowNumber || idx + 1;
+        const ten = String(raw.ten_dia_diem || "").trim();
+        const tinhRaw = String(raw.tinh_thanh || "").trim();
+        const diaChi = String(raw.dia_chi || "").trim();
+        const lat = Number(raw.vi_do);
+        const lng = Number(raw.kinh_do);
+        const giaVe = parseImportPrice(raw.gia_tham_quan ?? raw.gia_ve);
 
-      const catNames = String(raw.danh_mucs || "")
-        .split(/[;,]/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const catIds = [];
-      const unknownCats = [];
-      for (const cn of catNames) {
-        const foundCat = catByNorm.get(removeDiacritics(cn));
-        if (foundCat) {
-          if (!catIds.includes(foundCat.id)) catIds.push(foundCat.id);
-        } else {
-          unknownCats.push(cn);
+        if (!ten) {
+          return {
+            rowNumber: rowNum,
+            ten_dia_diem: "(Trống)",
+            tinh_thanh: tinhRaw,
+            status: "error",
+            message: "Thiếu tên địa điểm",
+          };
         }
-      }
-
-      if (unknownCats.length > 0) {
-        return {
-          rowNumber: rowNum,
-          ten_dia_diem: ten,
-          tinh_thanh: matchedProv.ten_tinh_thanh,
-          status: "error",
-          message: `Danh mục không tồn tại: ${unknownCats.join(", ")}`,
-        };
-      }
-
-      const galleryItems = Array.isArray(raw.hinh_anhs)
-        ? raw.hinh_anhs
-            .map((u) => {
-              if (typeof u === "string") {
-                const [urlPart, ...capParts] = u.split("|");
-                return {
-                  duong_dan: normalizeImportImageUrl(urlPart),
-                  mo_ta: capParts.join("|").trim() || null,
-                };
-              }
-              return {
-                duong_dan: normalizeImportImageUrl(u?.duong_dan),
-                mo_ta: String(u?.mo_ta || "").trim() || null,
-              };
-            })
-            .filter((g) => g.duong_dan)
-        : String(raw.hinh_anhs || "")
-            .split(/[;\n]/)
-            .map((entry) => {
-              const [urlPart, ...capParts] = entry.split("|");
-              return {
-                duong_dan: normalizeImportImageUrl(urlPart),
-                mo_ta: capParts.join("|").trim() || null,
-              };
-            })
-            .filter((g) => g.duong_dan);
-
-      const experiences = Array.isArray(raw.trai_nghiem_noi_bat)
-        ? raw.trai_nghiem_noi_bat
-            .map((s) => String(s).trim())
-            .filter(Boolean)
-            .slice(0, 4)
-        : String(raw.trai_nghiem_noi_bat || "")
-            .split(/[;\n|]/)
-            .map((s) => s.trim())
-            .filter(Boolean)
-            .slice(0, 4);
-
-      const payload = {
-        tinh_thanh_id: matchedProv.id,
-        ten_dia_diem: ten,
-        mo_ta_ngan:
-          String(raw.mo_ta_ngan || "").trim() ||
-          `Khám phá ${ten} tại ${matchedProv.ten_tinh_thanh}`,
-        mo_ta_chi_tiet: String(raw.mo_ta_chi_tiet || "").trim() || null,
-        dia_chi: diaChi,
-        vi_do: lat,
-        kinh_do: lng,
-        gia_tham_quan: giaVe,
-        thoi_diem_ly_tuong: String(raw.thoi_diem_ly_tuong || "").trim() || null,
-        trai_nghiem_noi_bat: experiences.length > 0 ? experiences : null,
-        anh_dai_dien:
-          normalizeImportImageUrl(raw.anh_dai_dien) ||
-          galleryItems[0]?.duong_dan ||
-          "/stitch-assets/25470.png",
-        noi_bat: parseImportBool(raw.noi_bat),
-        catIds,
-        galleryItems,
-      };
-
-      const existing = existingMap.get(fileKey);
-      if (existing) {
-        if (mode === "update") {
+        const matchedProv = findProvince(tinhRaw);
+        if (!tinhRaw) {
+          return {
+            rowNumber: rowNum,
+            ten_dia_diem: ten,
+            tinh_thanh: "",
+            status: "error",
+            message: "Thiếu Tỉnh / Thành phố",
+          };
+        }
+        if (!matchedProv) {
+          return {
+            rowNumber: rowNum,
+            ten_dia_diem: ten,
+            tinh_thanh: tinhRaw,
+            status: "error",
+            message: `Tỉnh/thành "${tinhRaw}" không tồn tại hoặc sai chính tả`,
+          };
+        }
+        if (!diaChi) {
           return {
             rowNumber: rowNum,
             ten_dia_diem: ten,
             tinh_thanh: matchedProv.ten_tinh_thanh,
-            status: "update",
-            message: "Sẽ cập nhật đè bản ghi hiện có",
-            existingId: existing.id,
-            existingVersion: existing.phien_ban,
-            payload,
+            status: "error",
+            message: "Thiếu địa chỉ",
           };
         }
+        if (
+          !Number.isFinite(lat) ||
+          lat < -90 ||
+          lat > 90 ||
+          !Number.isFinite(lng) ||
+          lng < -180 ||
+          lng > 180
+        ) {
+          return {
+            rowNumber: rowNum,
+            ten_dia_diem: ten,
+            tinh_thanh: matchedProv.ten_tinh_thanh,
+            status: "error",
+            message: "Vĩ độ / Kinh độ không hợp lệ",
+          };
+        }
+        if (Number.isNaN(giaVe)) {
+          return {
+            rowNumber: rowNum,
+            ten_dia_diem: ten,
+            tinh_thanh: matchedProv.ten_tinh_thanh,
+            status: "error",
+            message: 'Giá vé phải là số >= 0 hoặc "Miễn phí"',
+          };
+        }
+
+        const provKey = matchedProv.id.toString();
+        const fileKey = `${provKey}_${normalizeDedupName(ten)}`;
+        const coreTokens = getCoreTokens(ten);
+        const provCoordsInFile = seenCoordsByProv.get(provKey) || [];
+        const dupCoordInFile = provCoordsInFile.find((c) =>
+          isNearCoord(c.lat, c.lng, lat, lng, COORD_EPSILON),
+        );
+        const dupFuzzyInFile = !dupCoordInFile
+          ? provCoordsInFile.find(
+              (c) =>
+                isNearCoord(c.lat, c.lng, lat, lng, WIDE_COORD_EPSILON) &&
+                hasCoreTokenOverlap(coreTokens, c.coreTokens),
+            )
+          : null;
+        if (seenInFile.has(fileKey) || dupCoordInFile || dupFuzzyInFile) {
+          return {
+            rowNumber: rowNum,
+            ten_dia_diem: ten,
+            tinh_thanh: matchedProv.ten_tinh_thanh,
+            status: "skip",
+            message: dupCoordInFile
+              ? `Trùng tọa độ (~30m) ngay trong file với "${dupCoordInFile.ten}"`
+              : dupFuzzyInFile
+                ? `Trùng tên gần giống & vùng (~500m) ngay trong file với "${dupFuzzyInFile.ten}"`
+                : "Trùng lặp ngay trong file tải lên",
+          };
+        }
+        seenInFile.add(fileKey);
+        provCoordsInFile.push({ lat, lng, ten, coreTokens });
+        seenCoordsByProv.set(provKey, provCoordsInFile);
+
+        const catNames = String(raw.danh_mucs || "")
+          .split(/[;,]/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const catIds = [];
+        const unknownCats = [];
+        for (const cn of catNames) {
+          const foundCat = catByNorm.get(removeDiacritics(cn));
+          if (foundCat) {
+            if (!catIds.includes(foundCat.id)) catIds.push(foundCat.id);
+          } else {
+            unknownCats.push(cn);
+          }
+        }
+
+        if (unknownCats.length > 0) {
+          return {
+            rowNumber: rowNum,
+            ten_dia_diem: ten,
+            tinh_thanh: matchedProv.ten_tinh_thanh,
+            status: "error",
+            message: `Danh mục không tồn tại: ${unknownCats.join(", ")}`,
+          };
+        }
+
+        const galleryItems = Array.isArray(raw.hinh_anhs)
+          ? raw.hinh_anhs
+              .map((u) => {
+                if (typeof u === "string") {
+                  const [urlPart, ...capParts] = u.split("|");
+                  return {
+                    duong_dan: normalizeImportImageUrl(urlPart),
+                    mo_ta: capParts.join("|").trim() || null,
+                  };
+                }
+                return {
+                  duong_dan: normalizeImportImageUrl(u?.duong_dan),
+                  mo_ta: String(u?.mo_ta || "").trim() || null,
+                };
+              })
+              .filter((g) => g.duong_dan)
+          : String(raw.hinh_anhs || "")
+              .split(/[;\n]/)
+              .map((entry) => {
+                const [urlPart, ...capParts] = entry.split("|");
+                return {
+                  duong_dan: normalizeImportImageUrl(urlPart),
+                  mo_ta: capParts.join("|").trim() || null,
+                };
+              })
+              .filter((g) => g.duong_dan);
+
+        const experiences = Array.isArray(raw.trai_nghiem_noi_bat)
+          ? raw.trai_nghiem_noi_bat
+              .map((s) => String(s).trim())
+              .filter(Boolean)
+              .slice(0, 4)
+          : String(raw.trai_nghiem_noi_bat || "")
+              .split(/[;\n|]/)
+              .map((s) => s.trim())
+              .filter(Boolean)
+              .slice(0, 4);
+
+        const payload = {
+          tinh_thanh_id: matchedProv.id,
+          ten_dia_diem: ten,
+          mo_ta_ngan:
+            String(raw.mo_ta_ngan || "").trim() ||
+            `Khám phá ${ten} tại ${matchedProv.ten_tinh_thanh}`,
+          mo_ta_chi_tiet: String(raw.mo_ta_chi_tiet || "").trim() || null,
+          dia_chi: diaChi,
+          vi_do: lat,
+          kinh_do: lng,
+          gia_tham_quan: giaVe,
+          thoi_diem_ly_tuong: String(raw.thoi_diem_ly_tuong || "").trim() || null,
+          gio_mo_cua: String(raw.gio_mo_cua || "").trim().slice(0, 20) || null,
+          gio_dong_cua: String(raw.gio_dong_cua || "").trim().slice(0, 20) || null,
+          trai_nghiem_noi_bat: experiences.length > 0 ? experiences : null,
+          anh_dai_dien:
+            normalizeImportImageUrl(raw.anh_dai_dien) ||
+            galleryItems[0]?.duong_dan ||
+            "/stitch-assets/25470.png",
+          noi_bat: false,
+          catIds,
+          galleryItems,
+        };
+
+        const provExisting = existingByProv.get(provKey) || [];
+        const existingByName = existingMap.get(fileKey);
+        const existingByCoord = !existingByName
+          ? provExisting.find((d) =>
+              isNearCoord(d.vi_do, d.kinh_do, lat, lng, COORD_EPSILON),
+            )
+          : null;
+        const existingByFuzzy =
+          !existingByName && !existingByCoord
+            ? provExisting.find(
+                (d) =>
+                  isNearCoord(
+                    d.vi_do,
+                    d.kinh_do,
+                    lat,
+                    lng,
+                    WIDE_COORD_EPSILON,
+                  ) && hasCoreTokenOverlap(coreTokens, d.coreTokens),
+              )
+            : null;
+        const existing = existingByName || existingByCoord || existingByFuzzy;
+        if (existing) {
+          if (mode === "update") {
+            return {
+              rowNumber: rowNum,
+              ten_dia_diem: ten,
+              tinh_thanh: matchedProv.ten_tinh_thanh,
+              status: "update",
+              message: existingByCoord
+                ? `Cập nhật đè bản ghi trùng tọa độ "${existing.ten_dia_diem}"`
+                : existingByFuzzy
+                  ? `Cập nhật đè bản ghi gần giống "${existing.ten_dia_diem}"`
+                  : "Sẽ cập nhật đè bản ghi hiện có",
+              existingId: existing.id,
+              existingVersion: existing.phien_ban,
+              payload,
+            };
+          }
+          return {
+            rowNumber: rowNum,
+            ten_dia_diem: ten,
+            tinh_thanh: matchedProv.ten_tinh_thanh,
+            status: "skip",
+            message: existingByCoord
+              ? `Trùng tọa độ (~30m) với "${existing.ten_dia_diem}" (bỏ qua)`
+              : existingByFuzzy
+                ? `Trùng tên gần giống & vùng (~500m) với "${existing.ten_dia_diem}" (bỏ qua)`
+                : "Đã tồn tại trong hệ thống (bỏ qua)",
+          };
+        }
+
         return {
           rowNumber: rowNum,
           ten_dia_diem: ten,
           tinh_thanh: matchedProv.ten_tinh_thanh,
-          status: "skip",
-          message: "Đã tồn tại trong hệ thống (bỏ qua)",
+          status: "create",
+          message: "Hợp lệ — thêm mới",
+          payload,
         };
-      }
+      });
+    };
 
-      return {
-        rowNumber: rowNum,
-        ten_dia_diem: ten,
-        tinh_thanh: matchedProv.ten_tinh_thanh,
-        status: "create",
-        message: "Hợp lệ — thêm mới",
-        payload,
-      };
-    });
-
-    const summary = {
-      total: evaluatedRows.length,
-      create: evaluatedRows.filter((r) => r.status === "create").length,
-      update: evaluatedRows.filter((r) => r.status === "update").length,
-      skip: evaluatedRows.filter((r) => r.status === "skip").length,
-      error: evaluatedRows.filter((r) => r.status === "error").length,
+    const existingSelect = {
+      id: true,
+      tinh_thanh_id: true,
+      ten_dia_diem: true,
+      vi_do: true,
+      kinh_do: true,
+      phien_ban: true,
     };
 
     if (dryRun) {
+      const existingDests = await prisma.dia_diems.findMany({
+        where: { trang_thai: "hien_thi" },
+        select: existingSelect,
+      });
+      const evaluatedRows = evaluateImportRows(existingDests);
+      const summary = {
+        total: evaluatedRows.length,
+        create: evaluatedRows.filter((r) => r.status === "create").length,
+        update: evaluatedRows.filter((r) => r.status === "update").length,
+        skip: evaluatedRows.filter((r) => r.status === "skip").length,
+        error: evaluatedRows.filter((r) => r.status === "error").length,
+      };
       return res.json({
         success: true,
         message: `Đã kiểm tra ${summary.total} dòng dữ liệu`,
@@ -1430,100 +1599,142 @@ export const bulkImportDestinations = async (req, res) => {
       });
     }
 
-    const toCreate = evaluatedRows.filter((r) => r.status === "create");
-    const toUpdate = evaluatedRows.filter((r) => r.status === "update");
-
-    const BATCH_SIZE = 20;
-    for (let i = 0; i < toCreate.length; i += BATCH_SIZE) {
-      const chunk = toCreate.slice(i, i + BATCH_SIZE);
+    const { evaluatedRows, summary, toCreate, toUpdate } =
       await prisma.$transaction(
-        chunk.map((row) =>
-          prisma.dia_diems.create({
-            data: {
-              tinh_thanh_id: row.payload.tinh_thanh_id,
-              ten_dia_diem: row.payload.ten_dia_diem,
-              mo_ta_ngan: row.payload.mo_ta_ngan,
-              mo_ta_chi_tiet: row.payload.mo_ta_chi_tiet,
-              dia_chi: row.payload.dia_chi,
-              vi_do: row.payload.vi_do,
-              kinh_do: row.payload.kinh_do,
-              gia_tham_quan: row.payload.gia_tham_quan,
-              thoi_diem_ly_tuong: row.payload.thoi_diem_ly_tuong,
-              trai_nghiem_noi_bat: row.payload.trai_nghiem_noi_bat,
-              anh_dai_dien: row.payload.anh_dai_dien,
-              noi_bat: row.payload.noi_bat,
-              trang_thai: "hien_thi",
-              phien_ban: 1,
-              dia_diem_danh_mucs:
-                row.payload.catIds.length > 0
-                  ? {
-                      create: row.payload.catIds.map((cid) => ({
-                        danh_muc_id: cid,
-                      })),
-                    }
-                  : undefined,
-              dia_diem_hinh_anhs:
-                row.payload.galleryItems.length > 0
-                  ? {
-                      create: row.payload.galleryItems.map((img, idx) => ({
-                        duong_dan: img.duong_dan,
-                        mo_ta: img.mo_ta,
-                        thu_tu: idx + 1,
-                      })),
-                    }
-                  : undefined,
-            },
-          }),
-        ),
-      );
-    }
+        async (tx) => {
+          // Khóa tuần tự theo transaction để chống 2 Admin nhập song song tạo trùng
+          await tx.$executeRawUnsafe("SELECT pg_advisory_xact_lock(982451)");
 
-    for (let i = 0; i < toUpdate.length; i += BATCH_SIZE) {
-      const chunk = toUpdate.slice(i, i + BATCH_SIZE);
-      await prisma.$transaction(
-        chunk.map((row) =>
-          prisma.dia_diems.update({
-            where: { id: row.existingId },
-            data: {
-              mo_ta_ngan: row.payload.mo_ta_ngan,
-              mo_ta_chi_tiet: row.payload.mo_ta_chi_tiet,
-              dia_chi: row.payload.dia_chi,
-              vi_do: row.payload.vi_do,
-              kinh_do: row.payload.kinh_do,
-              gia_tham_quan: row.payload.gia_tham_quan,
-              thoi_diem_ly_tuong: row.payload.thoi_diem_ly_tuong,
-              trai_nghiem_noi_bat: row.payload.trai_nghiem_noi_bat,
-              anh_dai_dien: row.payload.anh_dai_dien,
-              noi_bat: row.payload.noi_bat,
-              trang_thai: "hien_thi",
-              phien_ban: row.existingVersion + 1,
-              ...(row.payload.catIds.length > 0
-                ? {
-                    dia_diem_danh_mucs: {
-                      deleteMany: {},
-                      create: row.payload.catIds.map((cid) => ({
-                        danh_muc_id: cid,
-                      })),
-                    },
-                  }
-                : {}),
-              ...(row.payload.galleryItems.length > 0
-                ? {
-                    dia_diem_hinh_anhs: {
-                      deleteMany: {},
-                      create: row.payload.galleryItems.map((img, idx) => ({
-                        duong_dan: img.duong_dan,
-                        mo_ta: img.mo_ta,
-                        thu_tu: idx + 1,
-                      })),
-                    },
-                  }
-                : {}),
-            },
-          }),
-        ),
+          const existingDests = await tx.dia_diems.findMany({
+            where: { trang_thai: "hien_thi" },
+            select: existingSelect,
+          });
+          const evaluated = evaluateImportRows(existingDests);
+          const sum = {
+            total: evaluated.length,
+            create: evaluated.filter((r) => r.status === "create").length,
+            update: evaluated.filter((r) => r.status === "update").length,
+            skip: evaluated.filter((r) => r.status === "skip").length,
+            error: evaluated.filter((r) => r.status === "error").length,
+          };
+
+          const createList = evaluated.filter((r) => r.status === "create");
+          const updateList = evaluated.filter((r) => r.status === "update");
+
+          const CREATE_BATCH_SIZE = 100;
+          const UPDATE_BATCH_SIZE = 20;
+
+          for (let i = 0; i < createList.length; i += CREATE_BATCH_SIZE) {
+            const chunk = createList.slice(i, i + CREATE_BATCH_SIZE);
+            const createdDests = await tx.dia_diems.createManyAndReturn({
+              data: chunk.map((row) => ({
+                tinh_thanh_id: row.payload.tinh_thanh_id,
+                ten_dia_diem: row.payload.ten_dia_diem,
+                mo_ta_ngan: row.payload.mo_ta_ngan,
+                mo_ta_chi_tiet: row.payload.mo_ta_chi_tiet,
+                dia_chi: row.payload.dia_chi,
+                vi_do: row.payload.vi_do,
+                kinh_do: row.payload.kinh_do,
+                gia_tham_quan: row.payload.gia_tham_quan,
+                thoi_diem_ly_tuong: row.payload.thoi_diem_ly_tuong,
+                gio_mo_cua: row.payload.gio_mo_cua,
+                gio_dong_cua: row.payload.gio_dong_cua,
+                trai_nghiem_noi_bat: row.payload.trai_nghiem_noi_bat,
+                anh_dai_dien: row.payload.anh_dai_dien,
+                noi_bat: false,
+                trang_thai: "hien_thi",
+                phien_ban: 1,
+              })),
+            });
+
+            const catRelations = [];
+            const imageRecords = [];
+            createdDests.forEach((created, idx) => {
+              const payload = chunk[idx]?.payload;
+              if (!payload) return;
+              for (const cid of payload.catIds) {
+                catRelations.push({ dia_diem_id: created.id, danh_muc_id: cid });
+              }
+              payload.galleryItems.forEach((img, imgIdx) => {
+                imageRecords.push({
+                  dia_diem_id: created.id,
+                  duong_dan: img.duong_dan,
+                  mo_ta: img.mo_ta,
+                  thu_tu: imgIdx + 1,
+                });
+              });
+            });
+
+            if (catRelations.length > 0) {
+              await tx.dia_diem_danh_mucs.createMany({
+                data: catRelations,
+                skipDuplicates: true,
+              });
+            }
+            if (imageRecords.length > 0) {
+              await tx.dia_diem_hinh_anhs.createMany({
+                data: imageRecords,
+              });
+            }
+          }
+
+          for (let i = 0; i < updateList.length; i += UPDATE_BATCH_SIZE) {
+            const chunk = updateList.slice(i, i + UPDATE_BATCH_SIZE);
+            await Promise.all(
+              chunk.map((row) =>
+                tx.dia_diems.update({
+                  where: { id: row.existingId },
+                  data: {
+                    mo_ta_ngan: row.payload.mo_ta_ngan,
+                    mo_ta_chi_tiet: row.payload.mo_ta_chi_tiet,
+                    dia_chi: row.payload.dia_chi,
+                    vi_do: row.payload.vi_do,
+                    kinh_do: row.payload.kinh_do,
+                    gia_tham_quan: row.payload.gia_tham_quan,
+                    thoi_diem_ly_tuong: row.payload.thoi_diem_ly_tuong,
+                    gio_mo_cua: row.payload.gio_mo_cua,
+                    gio_dong_cua: row.payload.gio_dong_cua,
+                    trai_nghiem_noi_bat: row.payload.trai_nghiem_noi_bat,
+                    anh_dai_dien: row.payload.anh_dai_dien,
+                    trang_thai: "hien_thi",
+                    phien_ban: row.existingVersion + 1,
+                    ...(row.payload.catIds.length > 0
+                      ? {
+                          dia_diem_danh_mucs: {
+                            deleteMany: {},
+                            create: row.payload.catIds.map((cid) => ({
+                              danh_muc_id: cid,
+                            })),
+                          },
+                        }
+                      : {}),
+                    ...(row.payload.galleryItems.length > 0
+                      ? {
+                          dia_diem_hinh_anhs: {
+                            deleteMany: {},
+                            create: row.payload.galleryItems.map((img, idx) => ({
+                              duong_dan: img.duong_dan,
+                              mo_ta: img.mo_ta,
+                              thu_tu: idx + 1,
+                            })),
+                          },
+                        }
+                      : {}),
+                  },
+                }),
+              ),
+            );
+          }
+
+          return {
+            evaluatedRows: evaluated,
+            summary: sum,
+            toCreate: createList,
+            toUpdate: updateList,
+          };
+        },
+        { maxWait: 15000, timeout: 60000 },
       );
-    }
 
     invalidateReferenceCaches();
     invalidateCache("destinations:");
@@ -1539,6 +1750,13 @@ export const bulkImportDestinations = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error.code === "P2002") {
+      return res.status(409).json({
+        success: false,
+        conflict: true,
+        message: "Phát hiện địa điểm trùng lặp trong cơ sở dữ liệu, vui lòng kiểm tra lại.",
+      });
+    }
     if (error.statusCode === 409) {
       return res.status(409).json({
         success: false,
@@ -1599,7 +1817,7 @@ export const downloadImportTemplateXlsx = async (req, res) => {
       });
     }
 
-    // Sheet 1: Bảng nhập liệu 14 cột
+    // Sheet 1: Bảng nhập liệu 15 cột (mặc định noi_bat = false khi nhập, Admin bật sau)
     sheet.columns = [
       { header: "Tên địa điểm *", key: "ten_dia_diem", width: 32 },
       { header: "Tỉnh / Thành phố *", key: "tinh_thanh", width: 26 },
@@ -1611,8 +1829,9 @@ export const downloadImportTemplateXlsx = async (req, res) => {
       { header: "Kinh độ *", key: "kinh_do", width: 14 },
       { header: "Giá vé (VNĐ)", key: "gia_tham_quan", width: 16 },
       { header: "Thời điểm lý tưởng", key: "thoi_diem_ly_tuong", width: 28 },
+      { header: "Giờ mở cửa", key: "gio_mo_cua", width: 14 },
+      { header: "Giờ đóng cửa", key: "gio_dong_cua", width: 14 },
       { header: "Trải nghiệm nổi bật", key: "trai_nghiem_noi_bat", width: 42 },
-      { header: "Nổi bật", key: "noi_bat", width: 12 },
       { header: "Ảnh đại diện", key: "anh_dai_dien", width: 36 },
       { header: "Hình ảnh phụ & Chú thích", key: "hinh_anhs", width: 44 },
     ];
@@ -1651,9 +1870,10 @@ export const downloadImportTemplateXlsx = async (req, res) => {
       kinh_do: 105.8525,
       gia_tham_quan: 30000,
       thoi_diem_ly_tuong: "Tháng 9 - Tháng 11 (06:00 - 09:00)",
+      gio_mo_cua: "06:00",
+      gio_dong_cua: "22:00",
       trai_nghiem_noi_bat:
         "Đi bộ quanh hồ; Check-in cầu Thê Húc; Thưởng thức kem Tràng Tiền",
-      noi_bat: "Có",
       anh_dai_dien:
         "https://images.unsplash.com/photo-1555921015-5532091f6026?w=800",
       hinh_anhs:
@@ -1760,20 +1980,11 @@ export const downloadImportTemplateXlsx = async (req, res) => {
         errorTitle: "Thời điểm lý tưởng quá dài",
         error: "Thời điểm lý tưởng tối đa 150 ký tự.",
       };
-      sheet.getCell(`L${r}`).dataValidation = {
-        type: "list",
-        allowBlank: true,
-        formulae: ['"Có,Không"'],
-        showErrorMessage: true,
-        errorStyle: "stop",
-        errorTitle: "Giá trị không hợp lệ",
-        error: 'Chỉ được chọn "Có" hoặc "Không".',
-      };
-      sheet.getCell(`M${r}`).dataValidation = {
+      sheet.getCell(`N${r}`).dataValidation = {
         type: "custom",
         allowBlank: true,
         formulae: [
-          `OR(LEFT(M${r},7)="http://",LEFT(M${r},8)="https://",LEFT(M${r},1)="/")`,
+          `OR(LEFT(N${r},7)="http://",LEFT(N${r},8)="https://",LEFT(N${r},1)="/")`,
         ],
         showErrorMessage: true,
         errorStyle: "stop",
@@ -1831,6 +2042,10 @@ const EXCEL_HEADER_MAP = {
   gia_tham_quan: "gia_tham_quan",
   "thoi diem ly tuong": "thoi_diem_ly_tuong",
   thoi_diem_ly_tuong: "thoi_diem_ly_tuong",
+  "gio mo cua": "gio_mo_cua",
+  gio_mo_cua: "gio_mo_cua",
+  "gio dong cua": "gio_dong_cua",
+  gio_dong_cua: "gio_dong_cua",
   "trai nghiem noi bat": "trai_nghiem_noi_bat",
   trai_nghiem_noi_bat: "trai_nghiem_noi_bat",
   "noi bat": "noi_bat",

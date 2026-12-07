@@ -79,6 +79,7 @@ export default function AdminDestinationsPage() {
   // Modal State (UI_28)
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [categorySearch, setCategorySearch] = useState("");
   const [formData, setFormData] = useState({
     id: null,
     ten_dia_diem: "",
@@ -91,6 +92,8 @@ export default function AdminDestinationsPage() {
     gia_tham_quan: 0,
     anh_dai_dien: "",
     thoi_diem_ly_tuong: "",
+    gio_mo_cua: "",
+    gio_dong_cua: "",
     trai_nghiem_noi_bat: "",
     hinh_anh_phu: [],
     noi_bat: false,
@@ -324,6 +327,8 @@ export default function AdminDestinationsPage() {
       gia_tham_quan: 0,
       anh_dai_dien: "",
       thoi_diem_ly_tuong: "",
+      gio_mo_cua: "",
+      gio_dong_cua: "",
       trai_nghiem_noi_bat: "",
       hinh_anh_phu: [],
       noi_bat: false,
@@ -331,6 +336,7 @@ export default function AdminDestinationsPage() {
       phien_ban: 1,
     });
     setIsEditing(false);
+    setCategorySearch("");
     setConflictError(null);
     setIsFormOpen(true);
   };
@@ -349,6 +355,8 @@ export default function AdminDestinationsPage() {
       gia_tham_quan: dest.gia_tham_quan || 0,
       anh_dai_dien: dest.anh_dai_dien || "",
       thoi_diem_ly_tuong: dest.thoi_diem_ly_tuong || "",
+      gio_mo_cua: dest.gio_mo_cua || "",
+      gio_dong_cua: dest.gio_dong_cua || "",
       trai_nghiem_noi_bat: Array.isArray(dest.trai_nghiem_noi_bat)
         ? dest.trai_nghiem_noi_bat.join("\n")
         : "",
@@ -363,6 +371,7 @@ export default function AdminDestinationsPage() {
       phien_ban: dest.phien_ban || 1,
     });
     setIsEditing(true);
+    setCategorySearch("");
     setConflictError(null);
     setIsFormOpen(true);
   };
@@ -640,17 +649,22 @@ export default function AdminDestinationsPage() {
       "Tên địa điểm",
       "Tỉnh / Thành phố",
       "Danh mục",
+      "Mô tả ngắn",
+      "Mô tả chi tiết",
       "Địa chỉ",
       "Vĩ độ",
       "Kinh độ",
       "Giá vé (VNĐ)",
+      "Giờ mở cửa",
+      "Giờ đóng cửa",
+      "Thời điểm lý tưởng",
+      "Trải nghiệm nổi bật",
       "Đánh giá TB",
       "Số đánh giá",
-      "Nổi bật",
       "Trạng thái",
       "Phiên bản",
       "Ảnh đại diện",
-      "Hình ảnh phụ",
+      "Hình ảnh phụ & Chú thích",
     ];
     const toFullImageUrl = (rawUrl) => {
       if (!rawUrl) return "";
@@ -665,21 +679,33 @@ export default function AdminDestinationsPage() {
         .filter(Boolean)
         .join("; ");
       const gallery = (d.hinh_anhs || [])
-        .map((img) => toFullImageUrl(img.duong_dan))
+        .map((img) => {
+          const fullUrl = toFullImageUrl(img.duong_dan);
+          if (!fullUrl) return "";
+          return img.mo_ta ? `${fullUrl} | ${img.mo_ta}` : fullUrl;
+        })
         .filter(Boolean)
         .join("; ");
+      const experiences = Array.isArray(d.trai_nghiem_noi_bat)
+        ? d.trai_nghiem_noi_bat.filter(Boolean).join("; ")
+        : "";
       return [
         escapeCsvCell(`#LOC-${d.id}`),
         escapeCsvCell(d.ten_dia_diem || ""),
         escapeCsvCell(d.tinh_thanh?.ten_tinh_thanh || ""),
         escapeCsvCell(categories),
+        escapeCsvCell(d.mo_ta_ngan || ""),
+        escapeCsvCell(d.mo_ta_chi_tiet || ""),
         escapeCsvCell(d.dia_chi || ""),
         d.vi_do ?? "",
         d.kinh_do ?? "",
         d.gia_tham_quan ?? 0,
+        escapeCsvCell(d.gio_mo_cua || ""),
+        escapeCsvCell(d.gio_dong_cua || ""),
+        escapeCsvCell(d.thoi_diem_ly_tuong || ""),
+        escapeCsvCell(experiences),
         d.diem_danh_gia_tb ?? 0,
         d.so_danh_gia ?? 0,
-        escapeCsvCell(d.noi_bat ? "Có" : "Không"),
         escapeCsvCell(d.trang_thai === "da_xoa" ? "Đã xóa" : "Hiển thị"),
         escapeCsvCell(`v${d.phien_ban || 1}`),
         escapeCsvCell(toFullImageUrl(d.anh_dai_dien || "")),
@@ -1465,8 +1491,42 @@ export default function AdminDestinationsPage() {
                     </div>
                   </div>
 
-                  {/* Thời điểm lý tưởng & Trải nghiệm không thể bỏ lỡ */}
+                  {/* Giờ mở cửa, Thời điểm lý tưởng & Trải nghiệm không thể bỏ lỡ */}
                   <div className="bg-surface-soft rounded-2xl p-4 space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-sm font-semibold text-ink mb-1">
+                          Giờ mở cửa
+                        </label>
+                        <input
+                          type="time"
+                          value={formData.gio_mo_cua}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              gio_mo_cua: e.target.value,
+                            })
+                          }
+                          className="w-full px-3.5 py-2 bg-white rounded-xl text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 shadow-2xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-ink mb-1">
+                          Giờ đóng cửa
+                        </label>
+                        <input
+                          type="time"
+                          value={formData.gio_dong_cua}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              gio_dong_cua: e.target.value,
+                            })
+                          }
+                          className="w-full px-3.5 py-2 bg-white rounded-xl text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 shadow-2xs"
+                        />
+                      </div>
+                    </div>
                     <div>
                       <label className="block text-sm font-semibold text-ink mb-1">
                         Thời điểm lý tưởng
@@ -1508,53 +1568,147 @@ export default function AdminDestinationsPage() {
                 <div className="lg:col-span-5 space-y-5">
                   {/* Categories Multi-select */}
                   <div className="bg-surface border border-slate-100 rounded-2xl p-4 space-y-3">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold text-ink">
                         Phân loại danh mục
                       </span>
-                      <span className="text-xs font-semibold text-brand">
-                        Đã chọn: {formData.danh_muc_ids.length} thẻ
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-semibold text-brand">
+                          Đã chọn: {formData.danh_muc_ids.length} thẻ
+                        </span>
+                        {formData.danh_muc_ids.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                danh_muc_ids: [],
+                              }))
+                            }
+                            className="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer"
+                          >
+                            Bỏ chọn hết
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <div className="max-h-56 overflow-y-auto space-y-3 pr-1">
-                      {categoryTree.map((g) => (
-                        <div key={g.id} className="space-y-1.5">
-                          <p className="text-xs font-bold text-ink-muted uppercase">
-                            {g.ten_nhom}
-                          </p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {g.danh_mucs.map((dm) => {
-                              const checked = formData.danh_muc_ids.includes(
-                                dm.id,
-                              );
-                              return (
-                                <button
-                                  key={dm.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setFormData((prev) => ({
-                                      ...prev,
-                                      danh_muc_ids: checked
-                                        ? prev.danh_muc_ids.filter(
-                                            (id) => id !== dm.id,
-                                          )
-                                        : [...prev.danh_muc_ids, dm.id],
-                                    }));
-                                  }}
-                                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
-                                    checked
-                                      ? "bg-brand-light text-[#00423b] shadow-2xs"
-                                      : "bg-white border border-slate-200 text-ink-muted hover:border-brand"
-                                  }`}
-                                >
-                                  {checked ? "✓ " : ""}
-                                  {dm.ten_danh_muc}
-                                </button>
-                              );
-                            })}
+
+                    {/* Tìm kiếm nhanh danh mục */}
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={categorySearch}
+                        onChange={(e) => setCategorySearch(e.target.value)}
+                        placeholder="Tìm nhanh danh mục..."
+                        className="w-full pl-8 pr-8 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
+                      />
+                      {categorySearch && (
+                        <button
+                          type="button"
+                          onClick={() => setCategorySearch("")}
+                          aria-label="Xóa tìm kiếm danh mục"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Các danh mục đã chọn (dễ bấm xóa nhanh) */}
+                    {formData.danh_muc_ids.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pb-2 border-b border-slate-200/70">
+                        {categoryTree
+                          .flatMap((g) => g.danh_mucs || [])
+                          .filter((dm) => formData.danh_muc_ids.includes(dm.id))
+                          .map((dm) => (
+                            <button
+                              key={`sel-${dm.id}`}
+                              type="button"
+                              onClick={() =>
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  danh_muc_ids: prev.danh_muc_ids.filter(
+                                    (id) => id !== dm.id,
+                                  ),
+                                }))
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-brand text-white shadow-2xs hover:bg-brand/90 transition cursor-pointer"
+                            >
+                              <span>{dm.ten_danh_muc}</span>
+                              <X className="w-3 h-3" />
+                            </button>
+                          ))}
+                      </div>
+                    )}
+
+                    <div className="max-h-64 overflow-y-auto space-y-3 pr-1">
+                      {(() => {
+                        const norm = (str) =>
+                          String(str || "")
+                            .normalize("NFD")
+                            .replace(/[\u0300-\u036f]/g, "")
+                            .replace(/đ/g, "d")
+                            .replace(/Đ/g, "D")
+                            .toLowerCase()
+                            .trim();
+                        const q = norm(categorySearch);
+                        const filteredGroups = categoryTree
+                          .map((g) => ({
+                            ...g,
+                            danh_mucs: (g.danh_mucs || []).filter((dm) =>
+                              !q || norm(dm.ten_danh_muc).includes(q) || norm(g.ten_nhom).includes(q),
+                            ),
+                          }))
+                          .filter((g) => g.danh_mucs.length > 0);
+
+                        if (filteredGroups.length === 0) {
+                          return (
+                            <p className="text-xs text-ink-muted text-center py-4">
+                              Không tìm thấy danh mục phù hợp.
+                            </p>
+                          );
+                        }
+
+                        return filteredGroups.map((g) => (
+                          <div key={g.id} className="space-y-1.5">
+                            <p className="text-[11px] font-bold text-ink-muted uppercase tracking-wide">
+                              {g.ten_nhom}
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {g.danh_mucs.map((dm) => {
+                                const checked = formData.danh_muc_ids.includes(
+                                  dm.id,
+                                );
+                                return (
+                                  <button
+                                    key={dm.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setFormData((prev) => ({
+                                        ...prev,
+                                        danh_muc_ids: checked
+                                          ? prev.danh_muc_ids.filter(
+                                              (id) => id !== dm.id,
+                                            )
+                                          : [...prev.danh_muc_ids, dm.id],
+                                      }));
+                                    }}
+                                    className={`px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer ${
+                                      checked
+                                        ? "bg-brand text-white border border-brand shadow-xs"
+                                        : "bg-white border border-slate-200 text-ink hover:border-brand/60 hover:bg-surface-soft"
+                                    }`}
+                                  >
+                                    {checked ? "✓ " : "+ "}
+                                    {dm.ten_danh_muc}
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        ));
+                      })()}
                     </div>
                   </div>
 
