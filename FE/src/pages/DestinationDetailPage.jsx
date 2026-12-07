@@ -381,6 +381,13 @@ export default function DestinationDetailPage() {
   }
 
   // Gallery images (kèm mô tả từng ảnh từ DB)
+  const DEFAULT_DEST_IMAGE =
+    'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1200';
+  const handleImgFallback = (e) => {
+    e.currentTarget.onerror = null;
+    e.currentTarget.src = DEFAULT_DEST_IMAGE;
+  };
+
   const allImageItems = [
     destination.anh_dai_dien ? { url: destination.anh_dai_dien, mo_ta: null } : null,
     ...(destination.hinh_anhs || [])
@@ -442,9 +449,10 @@ export default function DestinationDetailPage() {
               } relative h-[280px] sm:h-[480px] rounded-xl overflow-hidden bg-surface-soft group`}
             >
               <img
-                src={allImages[activeImageIndex] || destination.anh_dai_dien}
+                src={allImages[activeImageIndex] || destination.anh_dai_dien || DEFAULT_DEST_IMAGE}
                 alt={destination.ten_dia_diem}
                 onClick={() => setShowGalleryModal(true)}
+                onError={handleImgFallback}
                 className="w-full h-full object-cover transition-all duration-300 cursor-pointer"
               />
               {allImages.length >= 2 && (
@@ -488,7 +496,9 @@ export default function DestinationDetailPage() {
                 >
                   {allImages.length >= 2
                     ? `${activeImageIndex + 1} / ${allImages.length} bức ảnh`
-                    : '1 bức ảnh'}
+                    : allImages.length === 1
+                    ? '1 bức ảnh'
+                    : 'Ảnh mặc định'}
                 </button>
               </div>
             </div>
@@ -524,6 +534,7 @@ export default function DestinationDetailPage() {
                         <img
                           src={img}
                           alt={caption || `${destination.ten_dia_diem} ${realIdx + 1}`}
+                          onError={handleImgFallback}
                           className="w-full h-full object-cover"
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-ink/45 via-transparent to-transparent" />
@@ -1037,8 +1048,9 @@ export default function DestinationDetailPage() {
                       className="flex items-center gap-3 p-2 rounded-xl hover:bg-surface-soft transition group"
                     >
                       <img
-                        src={near.anh_dai_dien}
+                        src={near.anh_dai_dien || DEFAULT_DEST_IMAGE}
                         alt={near.ten_dia_diem}
+                        onError={handleImgFallback}
                         className="w-14 h-14 rounded-xl object-cover shrink-0"
                       />
                       <div className="min-w-0 flex-1">
@@ -1318,8 +1330,9 @@ export default function DestinationDetailPage() {
               </button>
             )}
             <img
-              src={allImages[activeImageIndex] || destination.anh_dai_dien}
+              src={allImages[activeImageIndex] || destination.anh_dai_dien || DEFAULT_DEST_IMAGE}
               alt={`${destination.ten_dia_diem} ${activeImageIndex + 1}`}
+              onError={handleImgFallback}
               className="max-h-full max-w-full rounded-2xl object-contain shadow-2xl"
             />
             {allImages.length >= 2 && (
@@ -1355,6 +1368,7 @@ export default function DestinationDetailPage() {
                   <img
                     src={img}
                     alt={`${destination.ten_dia_diem} ${idx + 1}`}
+                    onError={handleImgFallback}
                     className="w-full h-full object-cover"
                   />
                 </button>
