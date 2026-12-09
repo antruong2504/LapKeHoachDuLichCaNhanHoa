@@ -12,19 +12,22 @@ const LEGACY_MODEL_PREFIXES = [
 ];
 
 const resolveGeminiModel = (rawModel) => {
-  if (!rawModel) return 'gemini-4-hydrogen';
+  if (!rawModel) return 'gemini-3.1-flash-lite';
   const normalized = rawModel.trim();
-  if (LEGACY_MODEL_PREFIXES.some((prefix) => normalized.startsWith(prefix))) {
-    return 'gemini-4-hydrogen';
+  if (
+    normalized === 'gemini-4-hydrogen' ||
+    LEGACY_MODEL_PREFIXES.some((prefix) => normalized.startsWith(prefix))
+  ) {
+    return 'gemini-3.1-flash-lite';
   }
   return normalized;
 };
 
 const modelName = resolveGeminiModel(process.env.GEMINI_MODEL);
-const FALLBACK_AI_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'];
+const FALLBACK_AI_MODELS = ['gemini-3.5-flash-lite'];
 const ai = apiKey ? new GoogleGenAI({ apiKey }) : null;
 const modelCooldownUntil = new Map();
-const MODEL_TIMEOUT_MS = 28000;
+const MODEL_TIMEOUT_MS = 45000;
 
 const getModelCandidates = (primaryModel = modelName) => {
   const now = Date.now();
@@ -168,13 +171,21 @@ export const generateItineraryWithGemini = async ({
   const isHybrid = hasDbPlaces && provincesWithoutDb.length > 0;
 
   // Giới hạn tối đa 60 địa điểm tiêu biểu/khớp sở thích đưa vào prompt để Gemini phản hồi nhanh, không bị quá tải khi 1 tỉnh có >1000 điểm
-  const selectDestinationsForPrompt = (list, interestText = '', maxItems = 60) => {
+  const selectDestinationsForPrompt = (list, interestText = '', stayPref = '', maxItems = 60) => {
     if (!Array.isArray(list) || list.length <= maxItems) return list;
     const interestTokens = String(interestText || '')
       .toLowerCase()
       .split(/[,;\s]+/)
       .map((s) => s.trim())
       .filter((s) => s.length >= 2);
+    const stayTokens = String(stayPref || '')
+      .toLowerCase()
+      .split(/[,;/\s]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2 && s !== 'linh' && s !== 'hoat');
+
+    const isStayPlace = (catsText) =>
+      /khách sạn|resort|homestay|farmstay|lưu trú/i.test(catsText);
 
     const scored = list.map((d) => {
       const cats = (d.dia_diem_danh_mucs || [])
@@ -187,19 +198,42 @@ export const generateItineraryWithGemini = async ({
       for (const tok of interestTokens) {
         if (haystack.includes(tok)) score += 4;
       }
+      if (isStayPlace(cats)) {
+        for (const tok of stayTokens) {
+          if (haystack.includes(tok)) score += 4;
+        }
+      }
       if (d.anh_dai_dien && !String(d.anh_dai_dien).includes('25470.png')) score += 1;
-      return { d, primaryCat: cats.split(' ')[0] || 'other', score };
+      return {
+        d,
+        isStay: isStayPlace(cats),
+        primaryCat: cats.split(' ')[0] || 'other',
+        score,
+      };
     });
 
     scored.sort((a, b) => b.score - a.score);
-    // Chọn xen kẽ để đảm bảo đa dạng danh mục (ăn uống, cà phê, tham quan, vui chơi...)
+
+    // Đảm bảo luôn có tối thiểu ~8 cơ sở lưu trú (khách sạn/homestay/resort) từ DB để AI chọn nơi check-in thực tế
     const picked = [];
+    const pickedIds = new Set();
+    for (const item of scored) {
+      if (item.isStay && picked.length < 8) {
+        picked.push(item.d);
+        pickedIds.add(item.d.id.toString());
+      }
+    }
+
+    // Chọn xen kẽ để đảm bảo đa dạng danh mục (ăn uống, cà phê, tham quan, vui chơi...)
     const perCatCount = new Map();
     const rest = [];
     for (const item of scored) {
+      const idStr = item.d.id.toString();
+      if (pickedIds.has(idStr)) continue;
       const cnt = perCatCount.get(item.primaryCat) || 0;
       if (cnt < 6 && picked.length < maxItems) {
         picked.push(item.d);
+        pickedIds.add(idStr);
         perCatCount.set(item.primaryCat, cnt + 1);
       } else {
         rest.push(item.d);
@@ -211,7 +245,12 @@ export const generateItineraryWithGemini = async ({
     return picked;
   };
 
-  const promptDestinations = selectDestinationsForPrompt(validDestinations, interests, 60);
+  const promptDestinations = selectDestinationsForPrompt(
+    validDestinations,
+    interests,
+    preferences.luu_tru,
+    60
+  );
 
   const validPlacesContext = promptDestinations.map((d) => ({
     id: d.id.toString(),
@@ -238,10 +277,10 @@ export const generateItineraryWithGemini = async ({
       : '';
 
   const dbRule = !hasDbPlaces
-    ? '1. Đề xuất phong phú các địa danh, điểm tham quan, quán ăn đặc sản, quán cà phê và điểm vui chơi nổi tiếng có thật tại các tỉnh/thành người dùng chọn (đặt dia_diem_id là chuỗi rỗng "").'
+    ? '1. Đề xuất phong phú các địa danh, điểm tham quan, quán ăn đặc sản, quán cà phê, khách sạn/homestay và điểm vui chơi nổi tiếng có thật tại các tỉnh/thành người dùng chọn (đặt dia_diem_id là chuỗi rỗng "").'
     : isHybrid
-    ? `1. Với các tỉnh có dữ liệu trong DANH SÁCH ĐỊA ĐIỂM HỢP LỆ (${[...provincesWithDb].join(', ')}), ưu tiên đưa các địa điểm đó vào lịch trình (giữ nguyên chính xác id và ten). Đồng thời KHÔNG GIỚI HẠN chỉ trong danh sách đó: được phép bổ sung thêm các quán ăn đặc sản, quán cà phê, chợ đêm và điểm check-in nổi tiếng có thật tại địa phương (đặt dia_diem_id là "") để lịch trình phong phú. Với các tỉnh chưa có địa điểm mẫu (${provincesWithoutDb.join(', ')}), đề xuất đầy đủ địa danh có thật và đặt dia_diem_id là "".`
-    : '1. Ưu tiên đưa các địa điểm trong DANH SÁCH ĐỊA ĐIỂM HỢP LỆ vào lịch trình (giữ nguyên chính xác id và ten). Đồng thời KHÔNG GIỚI HẠN chỉ trong danh sách đó: hãy tự do bổ sung thêm các quán ăn ngon bản địa, quán cà phê, chợ đêm và điểm tham quan/check-in nổi tiếng có thật tại địa phương (đặt dia_diem_id là "") để lịch trình mỗi ngày thật đầy đủ và hấp dẫn.';
+    ? `1. Với các tỉnh có dữ liệu trong DANH SÁCH ĐỊA ĐIỂM HỢP LỆ (${[...provincesWithDb].join(', ')}), BẮT BUỘC ƯU TIÊN TỐI ĐA (tối thiểu 70-80% số chặng) các địa điểm có sẵn trong danh sách đó (giữ nguyên chính xác dia_diem_id, ten và dia_chi). Chỉ bổ sung điểm có thật bên ngoài (dia_diem_id là "") khi danh sách thiếu loại hình cần thiết. Với các tỉnh chưa có địa điểm mẫu (${provincesWithoutDb.join(', ')}), đề xuất địa danh có thật và đặt dia_diem_id là "".`
+    : '1. BẮT BUỘC ƯU TIÊN TỐI ĐA các địa điểm CÓ SẴN trong DANH SÁCH ĐỊA ĐIỂM HỢP LỆ (tối thiểu 70-80% số chặng trong lịch trình phải lấy từ danh sách này, giữ nguyên chính xác dia_diem_id, ten và dia_chi). Chỉ bổ sung quán ăn/điểm tham quan có thật bên ngoài (đặt dia_diem_id là "") khi danh sách trong CSDL không đủ hoặc thiếu loại hình phù hợp.';
 
   const systemInstruction = [
     'Bạn là chuyên gia lập kế hoạch du lịch cá nhân hóa cho ứng dụng TripMate tại Việt Nam.',
@@ -257,8 +296,8 @@ export const generateItineraryWithGemini = async ({
     '7. Khung giờ bắt đầu và kết thúc mỗi ngày hoàn toàn linh hoạt theo thực tế trải nghiệm (có thể bắt đầu sớm 06:00-07:30 để ngắm bình minh/chợ sáng, hoặc muộn 09:00-09:30 nếu thư giãn; buổi tối có thể kéo dài đến 21:30-22:30 cho chợ đêm/phố đi bộ, không gò bó cố định 08:00 - 20:00).',
     totalDays >= 2
       ? provinceList.length > 1
-        ? '8. Với chuyến đi nhiều tỉnh/thành: ở MỖI tỉnh lưu trú qua đêm đều phải có mốc nhận và trả phòng rõ ràng — Ngày đầu check-in tại tỉnh đầu tiên (~13:30-14:30 hoặc sau giờ đến); khi chuyển sang tỉnh tiếp theo phải có chặng "Trả phòng (Check-out)" tại tỉnh cũ trước khi di chuyển liên tỉnh và chặng "Nhận phòng (Check-in) & Nghỉ ngơi" tại tỉnh mới; Ngày cuối cùng có chặng "Trả phòng (Check-out) & Gửi hành lý" (~11:00-12:00 hoặc trước giờ về) tại tỉnh cuối cùng (đặt dia_diem_id là "").'
-        : '8. Với chuyến đi từ 2 ngày trở lên: hãy chèn chặng "Nhận phòng (Check-in) & Nghỉ ngơi" vào đầu giờ chiều Ngày 1 (khoảng 13:30-14:30 hoặc sau giờ đến nếu đến muộn) và chặng "Trả phòng (Check-out) & Gửi hành lý" vào buổi trưa Ngày cuối (khoảng 11:00-12:00 hoặc trước giờ về) phù hợp với phong cách lưu trú đã chọn (đặt dia_diem_id là "").'
+        ? '8. Với chuyến đi nhiều tỉnh/thành: ở MỖI tỉnh lưu trú qua đêm đều phải có chặng Nhận phòng (Check-in) và Trả phòng (Check-out) tại MỘT KHÁCH SẠN / HOMESTAY / RESORT CỤ THỂ (tuyệt đối KHÔNG ghi chung chung như "Khách sạn trung tâm"). Ưu tiên hàng đầu chọn cơ sở lưu trú có sẵn trong DANH SÁCH ĐỊA ĐIỂM HỢP LỆ (giữ nguyên dia_diem_id, ten, dia_chi) và ghi rõ trong hoat_dong là nhận phòng/trả phòng; nếu DB không có mới tự đề xuất 1 khách sạn có thật kèm địa chỉ cụ thể.'
+        : '8. Với chuyến đi từ 2 ngày trở lên: chèn chặng Nhận phòng (Check-in) đầu giờ chiều Ngày 1 (~13:30-14:30 hoặc sau giờ đến) và chặng Trả phòng (Check-out) buổi trưa Ngày cuối (~11:00-12:00 hoặc trước giờ về) tại CÙNG MỘT KHÁCH SẠN / HOMESTAY / RESORT CỤ THỂ phù hợp phong cách lưu trú và ngân sách (tuyệt đối KHÔNG ghi chung chung như "Khách sạn trung tâm Đà Nẵng"). Ưu tiên hàng đầu chọn cơ sở lưu trú có sẵn trong DANH SÁCH ĐỊA ĐIỂM HỢP LỆ (giữ nguyên chính xác dia_diem_id, ten, dia_chi) và ghi rõ trong hoat_dong việc nhận phòng/trả phòng; chỉ tự đề xuất tên khách sạn có thật bên ngoài nếu DB không có cơ sở lưu trú phù hợp.'
       : '',
     '9. Ước tính chi phí thực tế (vé tham quan + ăn uống + di chuyển + lưu trú) cho cả nhóm và đối chiếu ngân sách.',
   ]
@@ -279,7 +318,9 @@ export const generateItineraryWithGemini = async ({
     preferences.phuong_tien && preferences.phuong_tien !== 'Linh hoạt'
       ? `- Phương tiện di chuyển ưu tiên: ${preferences.phuong_tien}`
       : '',
-    preferences.doi_tuong ? `- Đối tượng đồng hành: ${preferences.doi_tuong}` : '',
+    preferences.doi_tuong
+      ? `- Đối tượng đồng hành: ${preferences.doi_tuong} (LƯU Ý CHỌN ĐIỂM ĐẾN PHÙ HỢP ĐỐI TƯỢNG: nếu có gia đình nhiều thế hệ / người lớn tuổi / trẻ nhỏ / trẻ sơ sinh / cần hỗ trợ di chuyển thì ưu tiên điểm bằng phẳng dễ đi, có chỗ nghỉ ngơi và nhà hàng phù hợp mọi lứa tuổi, tránh leo dốc/trekking nặng hoặc về quá khuya; nếu cặp đôi ưu tiên không gian lãng mạn; nếu nhóm bạn trẻ ưu tiên điểm check-in năng động và chợ đêm; nếu đi một mình ưu tiên an toàn, dễ di chuyển).`
+      : '',
     preferences.luu_tru && preferences.luu_tru !== 'Linh hoạt'
       ? `- Phong cách lưu trú ưu tiên: ${preferences.luu_tru}`
       : '',
@@ -355,8 +396,14 @@ Yêu cầu: Tạo đủ ${totalDays} ngày trong mảng "cac_ngay", phân bổ �
       }
     } catch (err) {
       lastError = err;
-      if (String(err.message || '').includes('429')) {
-        modelCooldownUntil.set(candidateModel, Date.now() + 15 * 60 * 1000);
+      const errMsg = String(err.message || '');
+      if (
+        errMsg.includes('429') ||
+        errMsg.includes('unusable') ||
+        errMsg.includes('404') ||
+        errMsg.includes('503')
+      ) {
+        modelCooldownUntil.set(candidateModel, Date.now() + 10 * 60 * 1000);
       }
       console.warn(`[Gemini AI] Model "${candidateModel}" thất bại (${err.message}), thử model dự phòng...`);
     }
@@ -377,9 +424,14 @@ Yêu cầu: Tạo đủ ${totalDays} ngày trong mảng "cac_ngay", phân bổ �
     );
   }
 
-  // Chuẩn hóa & kiểm tra tính hợp lệ của địa điểm (không chấp nhận địa điểm bịa/không tồn tại)
+  // Chuẩn hóa & đối chiếu địa điểm (ưu tiên map theo dia_diem_id, fallback theo tên gần đúng hoặc giữ điểm mở do AI bổ sung)
   const placeMap = new Map(validDestinations.map((d) => [d.id.toString(), d]));
-  const allowOpenStop = !hasDbPlaces || provincesWithoutDb.length > 0;
+  const placeByNormName = new Map(
+    validDestinations.map((d) => [
+      String(d.ten_dia_diem || '').trim().toLowerCase(),
+      d,
+    ])
+  );
 
   const normalizedDays = parsed.cac_ngay.map((day, dayIdx) => {
     if (!Array.isArray(day?.cac_chang) || day.cac_chang.length === 0) {
@@ -391,14 +443,11 @@ Yêu cầu: Tạo đủ ${totalDays} ngày trong mảng "cac_ngay", phân bổ �
         chang?.dia_diem_id !== undefined && chang?.dia_diem_id !== null
           ? String(chang.dia_diem_id).trim()
           : '';
-      const matched = rawId ? placeMap.get(rawId) : null;
-
-      if (rawId && !matched) {
-        throw new Error(`Kết quả AI chứa địa điểm không tồn tại trong hệ thống (dia_diem_id=${rawId})`);
-      }
-      if (!allowOpenStop && !matched) {
-        throw new Error(`Kết quả AI thiếu dia_diem_id hợp lệ ở ngày ${dayIdx + 1}, chặng ${changIdx + 1}`);
-      }
+      const normName = String(chang?.ten_dia_diem || '').trim().toLowerCase();
+      const matched =
+        (rawId ? placeMap.get(rawId) : null) ||
+        (normName ? placeByNormName.get(normName) : null) ||
+        null;
 
       const safePlace = matched || null;
       return {

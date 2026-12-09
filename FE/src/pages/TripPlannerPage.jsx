@@ -92,7 +92,16 @@ const POPULAR_INTERESTS = [
 
 const PACE_OPTIONS = ['Thư giãn, thong thả', 'Cân bằng, hợp lý', 'Khám phá dày đặc'];
 const TRANSPORT_OPTIONS = ['Linh hoạt', 'Xe máy tự lái', 'Ô tô / Taxi / Grab', 'Xe khách / Tàu hỏa', 'Đi bộ & Xe công cộng'];
-const COMPANION_OPTIONS = ['Đi một mình (Solo)', 'Cặp đôi', 'Nhóm bạn trẻ', 'Gia đình có trẻ nhỏ', 'Gia đình có người lớn tuổi'];
+const COMPANION_OPTIONS = [
+  'Đi một mình (Solo)',
+  'Cặp đôi',
+  'Nhóm bạn trẻ',
+  'Gia đình nhiều thế hệ',
+  'Gia đình có trẻ nhỏ',
+  'Gia đình có trẻ sơ sinh / xe đẩy',
+  'Gia đình có người lớn tuổi',
+  'Có người cần hỗ trợ di chuyển',
+];
 const STAY_OPTIONS = ['Linh hoạt', 'Khách sạn trung tâm', 'Homestay / Villa', 'Resort nghỉ dưỡng', 'Tiết kiệm / Hostel'];
 const DIET_OPTIONS = ['Không yêu cầu', 'Đặc sản địa phương', 'Ăn chay / Thanh đạm', 'Hải sản tươi sống', 'Không cay / Ít dầu mỡ', 'Quán bình dân / Streetfood'];
 const TIME_PREFERENCE_OPTIONS = ['Linh hoạt', 'Dậy sớm ngắm bình minh', 'Thong thả từ 09:00', 'Ưu tiên chợ đêm / Buổi tối'];
@@ -132,6 +141,89 @@ export default function TripPlannerPage() {
     gio_ve_ngay_cuoi: '',
     ghi_chu_nang_cao: '',
   });
+
+  const parseSelectedOptions = (raw) =>
+    String(raw || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+  const EXCLUSIVE_CONFLICTS = {
+    doi_tuong: {
+      'Đi một mình (Solo)': [
+        'Cặp đôi',
+        'Nhóm bạn trẻ',
+        'Gia đình nhiều thế hệ',
+        'Gia đình có trẻ nhỏ',
+        'Gia đình có trẻ sơ sinh / xe đẩy',
+        'Gia đình có người lớn tuổi',
+        'Có người cần hỗ trợ di chuyển',
+      ],
+      'Cặp đôi': ['Đi một mình (Solo)'],
+      'Nhóm bạn trẻ': ['Đi một mình (Solo)'],
+      'Gia đình nhiều thế hệ': ['Đi một mình (Solo)'],
+      'Gia đình có trẻ nhỏ': ['Đi một mình (Solo)'],
+      'Gia đình có trẻ sơ sinh / xe đẩy': ['Đi một mình (Solo)'],
+      'Gia đình có người lớn tuổi': ['Đi một mình (Solo)'],
+      'Có người cần hỗ trợ di chuyển': ['Đi một mình (Solo)'],
+    },
+    khung_gio_uu_tien: {
+      'Dậy sớm ngắm bình minh': ['Thong thả từ 09:00'],
+      'Thong thả từ 09:00': ['Dậy sớm ngắm bình minh'],
+    },
+  };
+
+  const toggleAdvancedOption = (field, opt, defaultOpt = null) => {
+    setFormData((prev) => {
+      const current = parseSelectedOptions(prev[field]);
+
+      // Chọn "Linh hoạt" / "Không yêu cầu" sẽ bỏ chọn tất cả các mục cụ thể khác
+      if (defaultOpt && opt === defaultOpt) {
+        return { ...prev, [field]: defaultOpt };
+      }
+
+      const conflicts = new Set(EXCLUSIVE_CONFLICTS[field]?.[opt] || []);
+      const cleaned = current.filter(
+        (item) => item !== defaultOpt && !conflicts.has(item),
+      );
+      const exists = cleaned.includes(opt);
+      const next = exists
+        ? cleaned.filter((item) => item !== opt)
+        : [...cleaned, opt];
+
+      return {
+        ...prev,
+        [field]: next.length > 0 ? next.join(', ') : defaultOpt || '',
+      };
+    });
+  };
+
+  const renderAdvancedOptionChips = (field, options, defaultOpt = null) => {
+    const selected = parseSelectedOptions(formData[field]);
+
+    return (
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((opt) => {
+          const active = selected.includes(opt);
+
+          return (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => toggleAdvancedOption(field, opt, defaultOpt)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
+                active
+                  ? 'bg-brand border-brand text-white'
+                  : 'bg-surface-soft border-transparent text-ink hover:border-brand/30'
+              }`}
+            >
+              {opt}
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
 
   // State trạng thái AI
   const [isGenerating, setIsGenerating] = useState(false);
@@ -949,67 +1041,17 @@ export default function TripPlannerPage() {
                         <div className="space-y-4">
                           <div>
                             <p className="text-xs font-semibold text-ink-muted mb-2">Phương tiện ưu tiên</p>
-                            <div className="flex flex-wrap gap-1.5">
-                              {TRANSPORT_OPTIONS.map((opt) => (
-                                <button
-                                  key={opt}
-                                  type="button"
-                                  onClick={() => setFormData((prev) => ({ ...prev, phuong_tien: opt }))}
-                                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
-                                    formData.phuong_tien === opt
-                                      ? 'bg-brand border-brand text-white'
-                                      : 'bg-surface-soft border-transparent text-ink hover:border-brand/30'
-                                  }`}
-                                >
-                                  {opt}
-                                </button>
-                              ))}
-                            </div>
+                            {renderAdvancedOptionChips('phuong_tien', TRANSPORT_OPTIONS, 'Linh hoạt')}
                           </div>
 
                           <div>
                             <p className="text-xs font-semibold text-ink-muted mb-2">Đối tượng đồng hành</p>
-                            <div className="flex flex-wrap gap-1.5">
-                              {COMPANION_OPTIONS.map((opt) => {
-                                const active = formData.doi_tuong === opt;
-                                return (
-                                  <button
-                                    key={opt}
-                                    type="button"
-                                    onClick={() =>
-                                      setFormData((prev) => ({ ...prev, doi_tuong: active ? '' : opt }))
-                                    }
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
-                                      active
-                                        ? 'bg-brand border-brand text-white'
-                                        : 'bg-surface-soft border-transparent text-ink hover:border-brand/30'
-                                    }`}
-                                  >
-                                    {opt}
-                                  </button>
-                                );
-                              })}
-                            </div>
+                            {renderAdvancedOptionChips('doi_tuong', COMPANION_OPTIONS)}
                           </div>
 
                           <div>
                             <p className="text-xs font-semibold text-ink-muted mb-2">Phong cách lưu trú</p>
-                            <div className="flex flex-wrap gap-1.5">
-                              {STAY_OPTIONS.map((opt) => (
-                                <button
-                                  key={opt}
-                                  type="button"
-                                  onClick={() => setFormData((prev) => ({ ...prev, luu_tru: opt }))}
-                                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
-                                    formData.luu_tru === opt
-                                      ? 'bg-brand border-brand text-white'
-                                      : 'bg-surface-soft border-transparent text-ink hover:border-brand/30'
-                                  }`}
-                                >
-                                  {opt}
-                                </button>
-                              ))}
-                            </div>
+                            {renderAdvancedOptionChips('luu_tru', STAY_OPTIONS, 'Linh hoạt')}
                           </div>
                         </div>
 
@@ -1060,42 +1102,12 @@ export default function TripPlannerPage() {
 
                           <div>
                             <p className="text-xs font-semibold text-ink-muted mb-2">Chế độ ăn uống &amp; Ẩm thực</p>
-                            <div className="flex flex-wrap gap-1.5">
-                              {DIET_OPTIONS.map((opt) => (
-                                <button
-                                  key={opt}
-                                  type="button"
-                                  onClick={() => setFormData((prev) => ({ ...prev, che_do_an: opt }))}
-                                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
-                                    formData.che_do_an === opt
-                                      ? 'bg-brand border-brand text-white'
-                                      : 'bg-surface-soft border-transparent text-ink hover:border-brand/30'
-                                  }`}
-                                >
-                                  {opt}
-                                </button>
-                              ))}
-                            </div>
+                            {renderAdvancedOptionChips('che_do_an', DIET_OPTIONS, 'Không yêu cầu')}
                           </div>
 
                           <div>
                             <p className="text-xs font-semibold text-ink-muted mb-2">Khung giờ ưu tiên hoạt động</p>
-                            <div className="flex flex-wrap gap-1.5">
-                              {TIME_PREFERENCE_OPTIONS.map((opt) => (
-                                <button
-                                  key={opt}
-                                  type="button"
-                                  onClick={() => setFormData((prev) => ({ ...prev, khung_gio_uu_tien: opt }))}
-                                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
-                                    formData.khung_gio_uu_tien === opt
-                                      ? 'bg-brand border-brand text-white'
-                                      : 'bg-surface-soft border-transparent text-ink hover:border-brand/30'
-                                  }`}
-                                >
-                                  {opt}
-                                </button>
-                              ))}
-                            </div>
+                            {renderAdvancedOptionChips('khung_gio_uu_tien', TIME_PREFERENCE_OPTIONS, 'Linh hoạt')}
                           </div>
                         </div>
                       </div>
