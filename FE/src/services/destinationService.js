@@ -50,7 +50,9 @@ export const destinationService = {
 
   // Nhập hàng loạt địa điểm từ file CSV/JSON (Admin)
   bulkImport: async (data) => {
-    return await api.post("/destinations/bulk-import", data);
+    return await api.post("/destinations/bulk-import", data, {
+      timeout: 200000,
+    });
   },
 
   // Tải file Excel mẫu (.xlsx) có sẵn Dropdown khóa dữ liệu (Admin)

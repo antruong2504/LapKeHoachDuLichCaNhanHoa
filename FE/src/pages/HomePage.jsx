@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Sparkles,
@@ -68,6 +68,8 @@ export default function HomePage() {
   const [categoryTree, setCategoryTree] = useState(initialSnapshot?.categoryTree || []);
   const [latestGuides, setLatestGuides] = useState(initialSnapshot?.latestGuides || []);
   const [heroWeather, setHeroWeather] = useState(null);
+  const [heroIndex, setHeroIndex] = useState(0);
+  const heroWeatherCacheRef = useRef(new Map());
   const [loadingFeatured, setLoadingFeatured] = useState(
     !(initialSnapshot?.featuredDestinations?.length > 0)
   );
@@ -88,7 +90,7 @@ export default function HomePage() {
     };
 
     destinationService
-      .getDestinations({ noi_bat: true, limit: 4 })
+      .getDestinations({ noi_bat: true, limit: 10 })
       .then((destRes) => {
         if (!active) return;
         if (destRes.success && destRes.data && destRes.data.length > 0) {
@@ -96,15 +98,6 @@ export default function HomePage() {
           setFeaturedDestinations(destRes.data);
           setTotalFeatured(total);
           saveSnapshot({ featuredDestinations: destRes.data, totalFeatured: total });
-          const firstProvince = destRes.data[0]?.tinh_thanh?.ten_tinh_thanh;
-          if (firstProvince) {
-            weatherService
-              .getWeather({ tinh_thanh: firstProvince })
-              .then((wRes) => {
-                if (active && wRes?.success && wRes.data) setHeroWeather(wRes.data);
-              })
-              .catch(() => {});
-          }
         }
       })
       .catch((err) => console.error('Lỗi tải địa điểm nổi bật:', err))
@@ -213,7 +206,51 @@ export default function HomePage() {
     });
   };
 
-  const heroDest = featuredDestinations[0];
+  const heroDest =
+    featuredDestinations.length > 0
+      ? featuredDestinations[heroIndex % featuredDestinations.length] || featuredDestinations[0]
+      : null;
+
+  // Nhảy ngẫu nhiên giữa các địa điểm nổi bật mỗi 5 giây
+  useEffect(() => {
+    const len = featuredDestinations.length;
+    if (len <= 1) return;
+    setHeroIndex(Math.floor(Math.random() * len));
+    const timer = setInterval(() => {
+      setHeroIndex((prev) => {
+        let next = Math.floor(Math.random() * len);
+        if (next === prev % len) {
+          next = (prev + 1) % len;
+        }
+        return next;
+      });
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [featuredDestinations.length]);
+
+  // Cập nhật thời tiết tương ứng với địa điểm nổi bật đang hiển thị
+  useEffect(() => {
+    const provinceName = heroDest?.tinh_thanh?.ten_tinh_thanh;
+    if (!provinceName) return;
+    const cached = heroWeatherCacheRef.current.get(provinceName);
+    if (cached) {
+      setHeroWeather(cached);
+      return;
+    }
+    let active = true;
+    weatherService
+      .getWeather({ tinh_thanh: provinceName })
+      .then((wRes) => {
+        if (active && wRes?.success && wRes.data) {
+          heroWeatherCacheRef.current.set(provinceName, wRes.data);
+          setHeroWeather(wRes.data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [heroDest?.tinh_thanh?.ten_tinh_thanh]);
 
   return (
     <div className="bg-surface pb-16 space-y-16">

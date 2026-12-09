@@ -137,9 +137,10 @@ export default function AdminGuidesPage() {
     try {
       const res = await guideService.adminDeleteGuide(deletingGuide.id, deleteReason.trim());
       if (res.success) {
-        setGuides((prev) => prev.filter((g) => g.id !== deletingGuide.id));
+        const nextPage = guides.length === 1 && page > 1 ? page - 1 : page;
         setDeletingGuide(null);
         toast.success('Đã xóa bài viết và gửi thông báo tới tác giả.');
+        await fetchGuides(nextPage, searchTerm);
       } else {
         throw new Error(res.message || 'Xóa cẩm nang thất bại');
       }

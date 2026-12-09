@@ -167,7 +167,53 @@ export const generateItineraryWithGemini = async ({
   const provincesWithoutDb = provinceList.filter((name) => !provincesWithDb.has(name));
   const isHybrid = hasDbPlaces && provincesWithoutDb.length > 0;
 
-  const validPlacesContext = validDestinations.map((d) => ({
+  // Giới hạn tối đa 60 địa điểm tiêu biểu/khớp sở thích đưa vào prompt để Gemini phản hồi nhanh, không bị quá tải khi 1 tỉnh có >1000 điểm
+  const selectDestinationsForPrompt = (list, interestText = '', maxItems = 60) => {
+    if (!Array.isArray(list) || list.length <= maxItems) return list;
+    const interestTokens = String(interestText || '')
+      .toLowerCase()
+      .split(/[,;\s]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2);
+
+    const scored = list.map((d) => {
+      const cats = (d.dia_diem_danh_mucs || [])
+        .map((dm) => dm.danh_muc?.ten_danh_muc || '')
+        .join(' ');
+      const haystack = `${d.ten_dia_diem || ''} ${d.mo_ta_ngan || ''} ${cats}`.toLowerCase();
+      let score = 0;
+      if (d.noi_bat) score += 5;
+      if (d.diem_danh_gia_tb) score += Number(d.diem_danh_gia_tb);
+      for (const tok of interestTokens) {
+        if (haystack.includes(tok)) score += 4;
+      }
+      if (d.anh_dai_dien && !String(d.anh_dai_dien).includes('25470.png')) score += 1;
+      return { d, primaryCat: cats.split(' ')[0] || 'other', score };
+    });
+
+    scored.sort((a, b) => b.score - a.score);
+    // Chọn xen kẽ để đảm bảo đa dạng danh mục (ăn uống, cà phê, tham quan, vui chơi...)
+    const picked = [];
+    const perCatCount = new Map();
+    const rest = [];
+    for (const item of scored) {
+      const cnt = perCatCount.get(item.primaryCat) || 0;
+      if (cnt < 6 && picked.length < maxItems) {
+        picked.push(item.d);
+        perCatCount.set(item.primaryCat, cnt + 1);
+      } else {
+        rest.push(item.d);
+      }
+    }
+    while (picked.length < maxItems && rest.length > 0) {
+      picked.push(rest.shift());
+    }
+    return picked;
+  };
+
+  const promptDestinations = selectDestinationsForPrompt(validDestinations, interests, 60);
+
+  const validPlacesContext = promptDestinations.map((d) => ({
     id: d.id.toString(),
     ten: d.ten_dia_diem,
     tinh_thanh: d.tinh_thanh?.ten_tinh_thanh || undefined,

@@ -119,9 +119,10 @@ export default function AdminReviewsPage() {
     try {
       const res = await adminService.deleteReview(deletingReview.id, deleteReason.trim());
       if (res.success) {
-        setReviews((prev) => prev.filter((r) => r.id !== deletingReview.id));
+        const nextPage = reviews.length === 1 && page > 1 ? page - 1 : page;
         setDeletingReview(null);
         toast.success('Đã xóa đánh giá và cập nhật lại điểm trung bình.');
+        await fetchReviews(nextPage, starFilter, searchTerm);
       } else {
         throw new Error(res.message || 'Xóa đánh giá thất bại');
       }

@@ -1,9 +1,10 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import GuestLayout from './layouts/GuestLayout';
 import AdminLayout from './layouts/AdminLayout';
 import ToastContainer from './components/ToastContainer';
+import { prefetchCorePagesIdle } from './utils/prefetch';
 
 // Core Public Pages (eager load for instant first paint)
 import HomePage from './pages/HomePage';
@@ -63,6 +64,10 @@ function RequireAuth({ children }) {
 }
 
 function App() {
+  useEffect(() => {
+    prefetchCorePagesIdle();
+  }, []);
+
   return (
     <AuthProvider>
       <BrowserRouter>

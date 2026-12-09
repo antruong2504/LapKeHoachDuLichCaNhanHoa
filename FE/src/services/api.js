@@ -87,14 +87,16 @@ const writeSessionCache = (key, data, expiresAt) => {
 };
 
 const invalidateStaticCacheByUrl = (url = '') => {
-  if (/^\/(categories|destinations|guides|admin)/.test(url)) {
+  if (/^\/(categories|destinations|guides|admin|reviews|trips)/.test(url)) {
     for (const key of staticGetCache.keys()) {
       if (
         key.startsWith('/categories') ||
         key.startsWith('/destinations') ||
         key.startsWith('/provinces') ||
         key.startsWith('/guides') ||
-        key.startsWith('/admin')
+        key.startsWith('/admin') ||
+        key.startsWith('/reviews') ||
+        key.startsWith('/trips')
       ) {
         staticGetCache.delete(key);
       }
@@ -105,7 +107,7 @@ const invalidateStaticCacheByUrl = (url = '') => {
         if (
           sKey &&
           sKey.startsWith(SESSION_CACHE_PREFIX) &&
-          /\/(categories|destinations|provinces|guides|admin)/.test(sKey)
+          /\/(categories|destinations|provinces|guides|admin|reviews|trips)/.test(sKey)
         ) {
           sessionStorage.removeItem(sKey);
         }

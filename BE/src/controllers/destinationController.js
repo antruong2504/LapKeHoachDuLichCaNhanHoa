@@ -9,9 +9,11 @@ import { getOrSetCache, invalidateCache } from "../utils/memoryCache.js";
 import { parsePositiveBigInt } from "../utils/parseId.js";
 
 const PROVINCE_CACHE_TTL_MS = 5 * 60 * 1000;
+const DEST_LIST_CACHE_TTL_MS = 60 * 1000;
 const invalidateReferenceCaches = () => {
   invalidateCache("provinces:");
   invalidateCache("categories:");
+  invalidateCache("destinations:");
 };
 
 // Helper format địa điểm
@@ -268,147 +270,170 @@ export const getDestinations = async (req, res) => {
     if (sort === "rating_desc")
       orderBy = [{ diem_danh_gia_tb: "desc" }, { created_at: "desc" }];
 
-    const includeObj = {
-      tinh_thanh: true,
-      dia_diem_danh_mucs: {
-        include: {
-          danh_muc: {
-            include: { nhom_danh_muc: true },
+    const isAdmin = req.user?.vai_tro === "admin";
+    const cacheKey = `destinations:list:${isAdmin ? "admin" : "public"}:${JSON.stringify({
+      page,
+      limit,
+      search: search || "",
+      tinh_thanh_id: tinh_thanh_id || "",
+      danh_muc_ids: req.query.danh_muc_ids || danh_muc_id || "",
+      nhom_danh_muc_id: req.query.nhom_danh_muc_id || "",
+      trang_thai: trang_thai || "",
+      noi_bat: noi_bat ?? "",
+      min_rating: min_rating ?? "",
+      sort: sort || "",
+    })}`;
+
+    const responsePayload = await getOrSetCache(
+      cacheKey,
+      DEST_LIST_CACHE_TTL_MS,
+      async () => {
+        const includeObj = {
+          tinh_thanh: true,
+          dia_diem_danh_mucs: {
+            include: {
+              danh_muc: true,
+            },
           },
-        },
-      },
-      dia_diem_hinh_anhs: true,
-      danh_gias: {
-        select: { so_sao: true },
-      },
-      _count: {
-        select: { danh_gias: true, yeu_thichs: true },
-      },
-    };
+          dia_diem_hinh_anhs: true,
+          danh_gias: {
+            select: { so_sao: true },
+          },
+          _count: {
+            select: { danh_gias: true, yeu_thichs: true },
+          },
+        };
 
-    let total = 0;
-    let destinations = [];
-    let totalFeatured = 0;
-    let avgRating = 0;
+        let total = 0;
+        let destinations = [];
+        let totalFeatured = 0;
+        let avgRating = 0;
 
-    if (hasSearch) {
-      // Lấy các ứng viên khớp bộ lọc tỉnh/danh mục, chấm điểm liên quan và phân trang chuẩn xác
-      const candidates = await prisma.dia_diems.findMany({
-        where,
-        orderBy,
-        include: includeObj,
-      });
+        if (hasSearch || minRatingNum !== null) {
+          // Chỉ tải các trường nhẹ phục vụ chấm điểm / lọc, sau đó mới query chi tiết đúng 10 dòng của trang
+          const lightCandidates = await prisma.dia_diems.findMany({
+            where,
+            orderBy,
+            select: {
+              id: true,
+              ten_dia_diem: true,
+              mo_ta_ngan: true,
+              dia_chi: true,
+              noi_bat: true,
+              diem_danh_gia_tb: true,
+              created_at: true,
+              tinh_thanh: { select: { ten_tinh_thanh: true } },
+              dia_diem_danh_mucs: {
+                select: {
+                  danh_muc: { select: { ten_danh_muc: true } },
+                },
+              },
+            },
+          });
 
-      const scored = candidates
-        .filter((d) =>
-          minRatingNum !== null ? getComputedRating(d) >= minRatingNum : true,
-        )
-        .map((d) => ({
-          dest: d,
-          score: scoreDestinationSearch(d, search.trim()),
-        }))
-        .filter((item) => item.score > 0);
+          const getLightRating = (d) => Number(d.diem_danh_gia_tb || 0);
 
-      // Nếu người dùng không chọn sort cụ thể, ưu tiên xếp theo độ liên quan cao nhất
-      if (!sort) {
-        scored.sort((a, b) => b.score - a.score);
-      }
-
-      total = scored.length;
-      totalFeatured = scored.filter((item) => item.dest.noi_bat).length;
-      const allReviews = scored.flatMap((item) => item.dest.danh_gias || []);
-      avgRating =
-        allReviews.length > 0
-          ? Number(
-              (
-                allReviews.reduce((sum, g) => sum + Number(g.so_sao || 0), 0) /
-                allReviews.length
-              ).toFixed(2),
-            )
-          : 0;
-      destinations = scored.slice(skip, skip + limit).map((item) => item.dest);
-    } else if (
-      minRatingNum !== null ||
-      (!sort && hasFilter) ||
-      sort === "rating_desc"
-    ) {
-      // PB05 tiêu chí 8: Khi chỉ lọc (không có từ khóa và không chọn sort khác), sắp xếp theo điểm đánh giá giảm dần
-      const rawCandidates = await prisma.dia_diems.findMany({
-        where,
-        orderBy:
-          sort && sort !== "rating_desc" ? orderBy : { created_at: "desc" },
-        include: includeObj,
-      });
-
-      const candidates =
-        minRatingNum !== null
-          ? rawCandidates.filter((d) => getComputedRating(d) >= minRatingNum)
-          : rawCandidates;
-
-      if (!sort || sort === "rating_desc") {
-        candidates.sort((a, b) => {
-          const diff = getComputedRating(b) - getComputedRating(a);
-          if (diff !== 0) return diff;
-          return (
-            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          let matched = lightCandidates.filter((d) =>
+            minRatingNum !== null ? getLightRating(d) >= minRatingNum : true,
           );
-        });
-      }
 
-      total = candidates.length;
-      totalFeatured = candidates.filter((d) => d.noi_bat).length;
-      const allReviews = candidates.flatMap((d) => d.danh_gias || []);
-      avgRating =
-        allReviews.length > 0
-          ? Number(
-              (
-                allReviews.reduce((sum, g) => sum + Number(g.so_sao || 0), 0) /
-                allReviews.length
-              ).toFixed(2),
-            )
-          : 0;
-      destinations = candidates.slice(skip, skip + limit);
-    } else {
-      const [cnt, list, featCnt, ratingAgg] = await Promise.all([
-        prisma.dia_diems.count({ where }),
-        prisma.dia_diems.findMany({
-          where,
-          skip,
-          take: limit,
-          orderBy,
-          include: includeObj,
-        }),
-        prisma.dia_diems.count({ where: { ...where, noi_bat: true } }),
-        prisma.danh_gias.aggregate({
-          _avg: { so_sao: true },
-          where: { dia_diem: where },
-        }),
-      ]);
-      total = cnt;
-      destinations = list;
-      totalFeatured = featCnt;
-      avgRating = ratingAgg._avg?.so_sao
-        ? Number(Number(ratingAgg._avg.so_sao).toFixed(2))
-        : 0;
-    }
+          if (hasSearch) {
+            matched = matched
+              .map((d) => ({
+                dest: d,
+                score: scoreDestinationSearch(d, search.trim()),
+              }))
+              .filter((item) => item.score > 0);
 
-    const formatted = destinations.map(formatDestination);
+            if (!sort) {
+              matched.sort((a, b) => b.score - a.score);
+            }
+            matched = matched.map((item) => item.dest);
+          } else if (!sort || sort === "rating_desc") {
+            matched.sort((a, b) => {
+              const diff = getLightRating(b) - getLightRating(a);
+              if (diff !== 0) return diff;
+              return (
+                new Date(b.created_at).getTime() -
+                new Date(a.created_at).getTime()
+              );
+            });
+          }
 
-    res.json({
-      success: true,
-      message: "Lấy danh sách địa điểm thành công",
-      data: formatted,
-      stats: {
-        total_featured: totalFeatured,
-        avg_rating: avgRating,
+          total = matched.length;
+          totalFeatured = matched.filter((d) => d.noi_bat).length;
+          const rated = matched.filter((d) => getLightRating(d) > 0);
+          avgRating =
+            rated.length > 0
+              ? Number(
+                  (
+                    rated.reduce((sum, d) => sum + getLightRating(d), 0) /
+                    rated.length
+                  ).toFixed(2),
+                )
+              : 0;
+
+          const pageSlice = matched.slice(skip, skip + limit);
+          const pageIds = pageSlice.map((d) => d.id);
+          if (pageIds.length > 0) {
+            const fullRows = await prisma.dia_diems.findMany({
+              where: { id: { in: pageIds } },
+              include: includeObj,
+            });
+            const rowById = new Map(fullRows.map((r) => [r.id.toString(), r]));
+            destinations = pageIds
+              .map((id) => rowById.get(id.toString()))
+              .filter(Boolean);
+          }
+        } else {
+          // Phân trang trực tiếp ở SQL (kể cả khi lọc theo tỉnh/danh mục) -> chỉ tải 10 bản ghi
+          const effectiveOrderBy =
+            !sort && hasFilter
+              ? [{ diem_danh_gia_tb: "desc" }, { created_at: "desc" }]
+              : orderBy;
+
+          const [cnt, list, featCnt, ratingAgg] = await Promise.all([
+            prisma.dia_diems.count({ where }),
+            prisma.dia_diems.findMany({
+              where,
+              skip,
+              take: limit,
+              orderBy: effectiveOrderBy,
+              include: includeObj,
+            }),
+            prisma.dia_diems.count({ where: { ...where, noi_bat: true } }),
+            prisma.danh_gias.aggregate({
+              _avg: { so_sao: true },
+              where: { dia_diem: where },
+            }),
+          ]);
+          total = cnt;
+          destinations = list;
+          totalFeatured = featCnt;
+          avgRating = ratingAgg._avg?.so_sao
+            ? Number(Number(ratingAgg._avg.so_sao).toFixed(2))
+            : 0;
+        }
+
+        return {
+          success: true,
+          message: "Lấy danh sách địa điểm thành công",
+          data: destinations.map(formatDestination),
+          stats: {
+            total_featured: totalFeatured,
+            avg_rating: avgRating,
+          },
+          pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.ceil(total / limit) || 1,
+          },
+        };
       },
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit) || 1,
-      },
-    });
+    );
+
+    res.json(responsePayload);
   } catch (error) {
     if (error.statusCode === 409) {
       return res.status(409).json({
@@ -1167,10 +1192,10 @@ export const bulkImportDestinations = async (req, res) => {
         message: "Danh sách địa điểm nhập vào đang trống",
       });
     }
-    if (items.length > 500) {
+    if (items.length > 1500) {
       return res.status(400).json({
         success: false,
-        message: "Mỗi lần chỉ nhập tối đa 500 địa điểm để đảm bảo ổn định",
+        message: "Mỗi lần chỉ nhập tối đa 1500 địa điểm để đảm bảo ổn định",
       });
     }
 
@@ -1235,12 +1260,71 @@ export const bulkImportDestinations = async (req, res) => {
       "nam",
       "bac",
       "trung",
+      "da",
+      "nang",
+      "hoi",
+      "an",
+      "hai",
+      "chau",
+      "son",
+      "tra",
+      "thanh",
+      "khe",
+      "cam",
+      "le",
+      "ngu",
+      "hanh",
+      "lien",
+      "chieu",
+      "hoa",
+      "vang",
+      "my",
+      "xuan",
+      "khanh",
+      "phuoc",
+      "viet",
+      "nha",
+      "hang",
+      "tiem",
+      "vat",
+      "cafe",
+      "coffee",
+      "ca",
+      "phe",
+      "sua",
+      "bun",
+      "cha",
+      "banh",
+      "mi",
+      "com",
+      "lau",
+      "nuong",
+      "vui",
+      "choi",
+      "giai",
+      "tri",
+      "khach",
+      "san",
+      "hotel",
+      "homestay",
+      "resort",
+      "villa",
+      "tin",
+      "lanh",
+      "giao",
+      "xu",
+      "apartment",
+      "quang",
+      "truong",
+      "kem",
+      "thuong",
+      "nghe",
+      "thuat",
     ]);
 
     const getCoreTokens = (str) => {
       const rawTokens = normalizeDedupName(str).split(" ").filter(Boolean);
-      const filtered = rawTokens.filter((t) => !GENERIC_PLACE_STOPWORDS.has(t));
-      return filtered.length > 0 ? filtered : rawTokens;
+      return rawTokens.filter((t) => !GENERIC_PLACE_STOPWORDS.has(t));
     };
 
     const hasCoreTokenOverlap = (tokensA, tokensB) => {
@@ -1250,12 +1334,9 @@ export const bulkImportDestinations = async (req, res) => {
       if (common.length === 0) return false;
       const minLen = Math.min(tokensA.length, tokensB.length);
       if (minLen === 1) {
-        return (
-          common[0].length >= 4 ||
-          (tokensA.length === 1 && tokensB.length === 1)
-        );
+        return tokensA.length === 1 && tokensB.length === 1;
       }
-      return common.length / minLen >= 0.6;
+      return common.length >= 2 && common.length / minLen >= 0.6;
     };
 
     const COORD_EPSILON = 0.00027; // ~30m
@@ -1416,10 +1497,23 @@ export const bulkImportDestinations = async (req, res) => {
         provCoordsInFile.push({ lat, lng, ten, coreTokens });
         seenCoordsByProv.set(provKey, provCoordsInFile);
 
-        const catNames = String(raw.danh_mucs || "")
-          .split(/[;,]/)
+        const rawCatChunks = String(raw.danh_mucs || "")
+          .split(";")
           .map((s) => s.trim())
           .filter(Boolean);
+        const catNames = [];
+        for (const chunk of rawCatChunks) {
+          if (catByNorm.has(removeDiacritics(chunk))) {
+            catNames.push(chunk);
+          } else {
+            catNames.push(
+              ...chunk
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean),
+            );
+          }
+        }
         const catIds = [];
         const unknownCats = [];
         for (const cn of catNames) {
@@ -1431,15 +1525,7 @@ export const bulkImportDestinations = async (req, res) => {
           }
         }
 
-        if (unknownCats.length > 0) {
-          return {
-            rowNumber: rowNum,
-            ten_dia_diem: ten,
-            tinh_thanh: matchedProv.ten_tinh_thanh,
-            status: "error",
-            message: `Danh mục không tồn tại: ${unknownCats.join(", ")}`,
-          };
-        }
+        // Bỏ qua các danh mục không tồn tại trong DB, vẫn nhập địa điểm với các danh mục hợp lệ còn lại
 
         const galleryItems = Array.isArray(raw.hinh_anhs)
           ? raw.hinh_anhs
@@ -1733,7 +1819,7 @@ export const bulkImportDestinations = async (req, res) => {
             toUpdate: updateList,
           };
         },
-        { maxWait: 15000, timeout: 60000 },
+        { maxWait: 20000, timeout: 180000 },
       );
 
     invalidateReferenceCaches();

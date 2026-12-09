@@ -88,3 +88,47 @@ export const cancelRoutePrefetch = (path) => {
     pendingTimers.delete(path);
   }
 };
+
+let idlePrefetchStarted = false;
+
+/**
+ * Tự động tải trước chunk JS của các trang chính và làm ấm dữ liệu nhẹ khi trình duyệt rảnh,
+ * giúp chuyển trang gần như tức thì khi người dùng bấm menu.
+ */
+export const prefetchCorePagesIdle = () => {
+  if (idlePrefetchStarted || typeof window === 'undefined') return;
+  idlePrefetchStarted = true;
+
+  const coreRoutes = [
+    '/destinations',
+    '/map',
+    '/weather',
+    '/trips/ai-create',
+    '/guides',
+    '/my-trips',
+    '/favorites',
+    '/chat',
+    '/notifications',
+  ];
+
+  const run = () => {
+    coreRoutes.forEach((path, idx) => {
+      setTimeout(() => {
+        prefetchRoute(path);
+        if (DATA_PREFETCHERS[path] && idx < 4) {
+          const lastAt = prefetchedDataAt.get(path) || 0;
+          if (Date.now() - lastAt >= DATA_PREFETCH_COOLDOWN_MS) {
+            prefetchedDataAt.set(path, Date.now());
+            Promise.resolve(DATA_PREFETCHERS[path]()).catch(() => {});
+          }
+        }
+      }, idx * 120);
+    });
+  };
+
+  if ('requestIdleCallback' in window) {
+    window.requestIdleCallback(run, { timeout: 2500 });
+  } else {
+    setTimeout(run, 1200);
+  }
+};
